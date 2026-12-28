@@ -3,1249 +3,689 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SagraPOS — Cassa Professionale Gratuita per Pro Loco, Sagre ed Eventi</title>
-  <meta name="description" content="SagraPOS è il software cassa POS 100% offline e gratuito per Pro Loco, sagre, feste di paese ed enti. Stampa termica ESC/POS in meno di 100ms, multi-cassa via Wi-Fi o Hotspot e schermo cucina KDS." />
-  <meta property="og:title" content="SagraPOS — Cassa Professionale per Pro Loco, Sagre ed Eventi" />
-  <meta property="og:description" content="Scarica gratuitamente SagraPOS per Windows e macOS. 100% offline, stampa termica diretta senza finestre di dialogo e sincronizzazione multi-cassa in tempo reale." />
+  <title>SagraPOS v2.0 — Infrastruttura Cassa Offline per Pro Loco e Sagre</title>
+  <meta name="description" content="SagraPOS v2.0: cassa POS touch 100% offline con stampa termica nativa Windows sotto i 5ms, multi-cassa via Hotspot e schermo cucina KDS. Gratuito per Pro Loco ed enti." />
+  <meta property="og:title" content="SagraPOS v2.0 — Cassa Professionale Offline per Pro Loco e Sagre" />
+  <meta property="og:description" content="Stampa termica ESC/POS nativa sotto i 5ms, multi-cassa sincronizzata via Hotspot e nuova interfaccia touch. Gratuito per sempre." />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
 
+  <script>document.documentElement.classList.add('js');</script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body style="background:#000;color:#fff">
 
-  <!-- Floating Pill Navigation -->
-  <header class="nav-wrap">
-    <nav class="navbar" aria-label="Navigazione principale">
-      <a href="#top" class="brand" aria-label="SagraPOS Home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="12" rx="2.5"></rect>
-            <path d="M7 20h10"></path>
-            <path d="M9 16v4"></path>
-            <path d="M15 16v4"></path>
-            <path d="M7 9h4"></path>
-          </svg>
-        </span>
-        <span>SagraPOS</span>
+  <!-- Subtle Page-Wide Film Grain -->
+  <div class="page-grain" aria-hidden="true"></div>
+
+  <!-- ======================================================================
+       HERO FRAME — Single Cinematic Viewport (Video Wave + Bottom Copy + Stats)
+       ====================================================================== -->
+  <section class="hero-frame" id="top">
+    <div class="hero-media" aria-hidden="true">
+      <div class="hero-silver-glow" aria-hidden="true"></div>
+      <video
+        class="hero-video"
+        id="heroVideo"
+        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260818_072341_50851634-bbc3-4c33-9acc-7647d4db44aa.mp4"
+        muted
+        loop
+        playsinline
+        autoplay
+        preload="auto"
+        aria-hidden="true"
+      ></video>
+    </div>
+
+    <div class="guide-lines" aria-hidden="true"></div>
+    <div class="menu-backdrop" id="menuBackdrop" aria-hidden="true"></div>
+
+    <!-- 3-Column Header -->
+    <header class="header">
+      <a href="#top" class="logo appear appear--scale" style="--d:0.08s" aria-label="SagraPOS Home">
+        <svg class="logo-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" stroke="currentColor" stroke-width="1.8" />
+          <path d="M7.5 9h9M7.5 13h5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="16.5" cy="14.5" r="2" fill="#ccf35a" />
+        </svg>
+        <span>SagraPOS<span class="logo-suffix">.v2</span></span>
       </a>
 
-      <ul class="nav-links">
-        <li><a class="nav-link is-active" href="#funzionalita">Funzionalità</a></li>
-        <li><a class="nav-link" href="#come-funziona">Avvio rapido</a></li>
-        <li><a class="nav-link" href="#simulatore">Simulatore</a></li>
-        <li><a class="nav-link" href="#confronto">Confronto</a></li>
-        <li><a class="nav-link" href="#faq">FAQ</a></li>
-      </ul>
+      <nav class="site-nav" id="siteNav" aria-label="Navigazione principale">
+        <a href="#funzioni" class="tab-metal appear appear--scale" style="--d:0.16s">Funzioni</a>
+        <a href="#avvio" class="tab-metal appear appear--soft" style="--d:0.28s">Avvio Rapido</a>
+        <a href="#download" class="tab-metal appear appear--scale" style="--d:0.40s">Download</a>
+        <a href="#faq" class="tab-metal appear appear--soft" style="--d:0.52s">FAQ</a>
+      </nav>
 
-      <a href="#download" class="btn-dark btn-dark--sm">Scarica Gratis</a>
+      <div class="header-actions">
+        <a href="#download" class="btn btn--chrome appear appear--scale" style="--d:0.34s">
+          <span>Scarica Gratis</span>
+        </a>
+        <button
+          type="button"
+          class="burger appear appear--scale"
+          id="burgerBtn"
+          style="--d:0.34s"
+          aria-controls="siteNav"
+          aria-expanded="false"
+          aria-label="Apri menu"
+        >
+          <span class="burger-lines" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </span>
+        </button>
+      </div>
+    </header>
 
-      <button class="nav-toggle" id="navToggle" aria-label="Apri menu" aria-expanded="false" aria-controls="mobileDrawer">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="4" y1="7" x2="20" y2="7"></line>
-          <line x1="4" y1="12" x2="20" y2="12"></line>
-          <line x1="4" y1="17" x2="20" y2="17"></line>
-        </svg>
-      </button>
-    </nav>
-
-    <div class="mobile-drawer" id="mobileDrawer">
-      <a href="#funzionalita">Funzionalità</a>
-      <a href="#vantaggi">Vantaggi</a>
-      <a href="#come-funziona">Avvio rapido</a>
-      <a href="#simulatore">Simulatore Festa</a>
-      <a href="#confronto">Confronto</a>
-      <a href="#faq">Domande frequenti</a>
-      <a href="#download" class="btn-dark" style="margin-top:6px;">Scarica SagraPOS Gratis</a>
-    </div>
-  </header>
-
-  <main id="top">
-
-    <!-- ====================================================================
-         HERO SECTION
-         ==================================================================== -->
-    <section class="hero">
-      <div class="container hero-inner">
-        <div class="eyebrow-pill">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          Progettato per Pro Loco, Sagre, Parrocchie &amp; Associazioni
+    <!-- Bottom-Anchored Hero Copy -->
+    <main class="hero">
+      <div class="hero-copy">
+        <div class="metal-badge appear appear--pop" style="--d:0.22s">
+          <svg class="badge-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2.6C12.55 2.6 12.88 3.15 13.08 4.7c.62 4.7 1.52 5.6 6.22 6.22 1.55.2 2.1.53 2.1 1.08s-.55.88-2.1 1.08c-4.7.62-5.6 1.52-6.22 6.22-.2 1.55-.53 2.1-1.08 2.1s-.88-.55-1.08-2.1c-.62-4.7-1.52-5.6-6.22-6.22C3.15 12.88 2.6 12.55 2.6 12s.55-.88 2.1-1.08c4.7-.62 5.6-1.52 6.22-6.22C11.12 3.15 11.45 2.6 12 2.6Z" />
+          </svg>
+          <span>Infrastruttura Cassa Offline · Pro Loco &amp; Sagre</span>
         </div>
 
-        <h1 class="hero-title">
-          Trasforma la
-          <span class="inline-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"></path>
-              <path d="M9 7h6"></path>
-              <path d="M9 11h6"></path>
-              <path d="M9 15h3"></path>
-            </svg>
+        <h1 class="hero-h1">
+          <span class="headline-line appear appear--mask" style="--d:0.42s">
+            La cassa della <em>sagra moderna</em>
           </span>
-          Cassa della Festa<br />
-          senza Code né Errori
+          <span class="headline-line appear appear--mask" style="--d:0.62s">
+            pronta in tre minuti.
+          </span>
         </h1>
 
-        <p class="hero-subtitle">
-          Il software di cassa POS moderno e gratuito che funziona al 100% offline.
-          Stampa scontrini e comande termiche in meno di 100ms, collega più casse via Wi-Fi o Hotspot e parte con un doppio clic su Windows e macOS.
+        <p class="hero-lede appear appear--soft" style="--d:0.82s;animation-duration:1.25s">
+          Stampa termica Windows sotto i 5ms, multi-cassa via Hotspot e schermo cucina KDS. Gratuito per Pro Loco ed enti.
         </p>
 
         <div class="hero-actions">
-          <a href="#download" class="btn-dark">
-            <span>Scarica SagraPOS v2.0</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
+          <a href="#download" class="btn btn--chrome btn--lg appear appear--btn" style="--d:0.96s">
+            <span>Scarica v2.0 Gratis</span>
+            <svg class="btn-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M8 7h9v9" />
             </svg>
           </a>
-          <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL" target="_blank" rel="noopener noreferrer" class="btn-ghost">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.11-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
-            </svg>
-            <span>Vedi su GitHub</span>
+          <a href="#manifesto" class="btn btn--ghost btn--lg appear appear--side" style="--d:1.10s">
+            <span>Scopri come funziona</span>
           </a>
         </div>
+      </div>
+    </main>
 
-        <div class="hero-meta">
-          <span class="hero-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            100% Gratuito &amp; Open Source
-          </span>
-          <span class="hero-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            macOS, Windows 10/11 &amp; Tablet
-          </span>
-          <span class="hero-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            Offline + Hotspot Smartphone
-          </span>
-        </div>
-
-        <!-- Hero Visual Flow Diagram (Chaos -> Glowing Blue SagraPOS Core -> Live POS Outputs) -->
-        <div class="hero-stage" aria-label="Flusso operativo di SagraPOS">
-          <svg class="hero-stream-svg" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="streamLeft" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.1" />
-                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.32" />
-              </linearGradient>
-              <linearGradient id="streamRight" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#2563eb" stop-opacity="0.38" />
-                <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.08" />
-              </linearGradient>
-            </defs>
-            <path d="M 40 48 C 240 60, 360 120, 500 135" fill="none" stroke="url(#streamLeft)" stroke-width="1.6" />
-            <path d="M 40 125 C 230 132, 360 155, 500 160" fill="none" stroke="url(#streamLeft)" stroke-width="1.6" />
-            <path d="M 40 212 C 230 205, 360 185, 500 182" fill="none" stroke="url(#streamLeft)" stroke-width="1.6" />
-            <path d="M 40 292 C 240 278, 360 220, 500 205" fill="none" stroke="url(#streamLeft)" stroke-width="1.6" />
-
-            <path d="M 500 135 C 640 120, 760 60, 960 48" fill="none" stroke="url(#streamRight)" stroke-width="2" />
-            <path d="M 500 160 C 640 155, 770 132, 960 125" fill="none" stroke="url(#streamRight)" stroke-width="2" />
-            <path d="M 500 182 C 640 185, 770 205, 960 212" fill="none" stroke="url(#streamRight)" stroke-width="2" />
-            <path d="M 500 205 C 640 220, 760 278, 960 292" fill="none" stroke="url(#streamRight)" stroke-width="2" />
+    <!-- Bottom 3-Metric Strip -->
+    <div class="hero-stats" aria-label="Metriche chiave">
+      <div class="hero-stat appear appear--stat" style="--d:1.12s">
+        <span class="stat-glyph" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
           </svg>
+        </span>
+        <span>&lt; 5ms stampa termica nativa Windows</span>
+      </div>
 
-          <!-- Left Column: Traditional Festival Pain Points -->
-          <div class="stage-col stage-col--left">
-            <div class="flow-chip-in">
-              <span class="chip-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-              </span>
-              File lunghe in cassa
+      <div class="hero-stat appear appear--stat" style="--d:1.28s">
+        <span class="stat-glyph" aria-hidden="true">
+          <span class="live-pulse"></span>
+        </span>
+        <span>100% offline con Wi-Fi o Hotspot smartphone</span>
+      </div>
+
+      <div class="hero-stat appear appear--stat" style="--d:1.44s">
+        <span class="stat-glyph" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </span>
+        <span>€0 per sempre · Windows 10/11 &amp; macOS</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       ARCHITECTURAL BAR & SCROLL-LINKED WORD MANIFESTO
+       ====================================================================== -->
+  <div class="editorial-bar">
+    <div class="container editorial-bar__inner">
+      <span>RELEASE 2.0 · OPEN SOURCE</span>
+      <a href="#manifesto" class="editorial-bar__mid">
+        <span>SCORRI IN BASSO</span>
+        <span class="editorial-bar__circle" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12l7 7 7-7" />
+          </svg>
+        </span>
+      </a>
+      <span>ZERO CANONI · ZERO INTERNET</span>
+    </div>
+  </div>
+
+  <section class="manifesto-section" id="manifesto">
+    <div class="container">
+      <div class="manifesto-wrap">
+        <p class="manifesto-text" id="manifestoReveal">
+          Le feste di paese meritano la precisione di un <em>sistema professionale.</em> Abbiamo eliminato le finestre di stampa, i noleggi costosi e la dipendenza dal Wi-Fi per lasciare spazio solo a ciò che conta: servire veloce, sbagliare zero e chiudere la cassa in un clic.
+        </p>
+        <p class="manifesto-sub" data-reveal>
+          Progettato sul campo per <strong>Pro Loco, associazioni, parrocchie e comitati feste</strong>. Un unico pacchetto per Windows e macOS, pronto per reggere serate da migliaia di coperti.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 01 — CAPABILITIES (Asymmetric 12-Col Monochrome Bento 7/5/5/7)
+       ====================================================================== -->
+  <section class="section" id="funzioni">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="mono-kicker">[ 01 ] Architettura</div>
+          <h2 class="section-h2" data-reveal>
+            Ogni reparto, <em>un solo respiro.</em>
+          </h2>
+        </div>
+        <p class="section-aside" data-reveal>
+          Interfaccia touch pensata per schermi capacitivi, tablet e portatili. Nessun menu nascosto, nessuna latenza al momento del picco.
+        </p>
+      </div>
+
+      <div class="bento-12">
+        <!-- Card 01 (7 cols) -->
+        <article class="bento-card bento-span-7" data-reveal style="--rd:0ms">
+          <div class="bento-top">
+            <span class="bento-index">01 / CASSA TOUCH</span>
+            <span class="bento-tag">QR Base36 · Scorte Live</span>
+          </div>
+
+          <div class="mock-frame" aria-hidden="true">
+            <div class="mock-row">
+              <div>
+                <span class="mock-dot mock-dot--ok"></span>
+                <span class="mock-code">#05</span>
+                <strong>Stinco con patate o crauti</strong>
+              </div>
+              <span class="mock-price">2× · €28,00</span>
             </div>
-            <div class="flow-chip-in">
-              <span class="chip-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-              </span>
-              Comande scritte a mano
+            <div class="mock-row">
+              <div>
+                <span class="mock-dot mock-dot--mid"></span>
+                <span class="mock-code">#08</span>
+                <span>Polenta dorata con fonduta</span>
+              </div>
+              <span class="mock-price">1× · €6,50</span>
             </div>
-            <div class="flow-chip-in">
-              <span class="chip-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-              </span>
-              Area feste senza Wi-Fi
-            </div>
-            <div class="flow-chip-in">
-              <span class="chip-icon" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M2 10h20"></path></svg>
-              </span>
-              Noleggi cassa costosi
+            <div class="mock-row">
+              <div>
+                <span class="mock-dot mock-dot--low"></span>
+                <span class="mock-code">#20</span>
+                <span>Birra Chiara alla Spina · PL-75T</span>
+              </div>
+              <span class="mock-price">3× · €15,00</span>
             </div>
           </div>
 
-          <!-- Center Luminous Blue Bar -->
-          <div class="stage-core">
-            <div class="prism-glow" aria-hidden="true"></div>
-            <div class="prism-bar" aria-hidden="true">
-              <div class="prism-node">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-              </div>
-            </div>
-            <span class="prism-caption">SagraPOS · &lt;100ms</span>
+          <div>
+            <h3 class="bento-title">Cassa Touch &amp; <em>carrello persistente</em></h3>
+            <p class="bento-desc">
+              Stepper diretti sulle card, semaforo scorte a 3 livelli, note cucina, tavoli sospesi isolati per cassa, tastiera virtuale e decodifica istantanea dei codici ordine QR dal sito Pro Loco.
+            </p>
+          </div>
+        </article>
+
+        <!-- Card 02 (5 cols) -->
+        <article class="bento-card bento-span-5" data-reveal style="--rd:100ms">
+          <div class="bento-top">
+            <span class="bento-index">02 / STAMPA ESC/POS</span>
+            <span class="bento-tag">Win32 Native Daemon</span>
           </div>
 
-          <!-- Right Column: Organized SagraPOS Outputs -->
-          <div class="stage-col stage-col--right">
-            <div class="flow-chip-out">
-              <span class="out-avatar" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                <span class="out-check">
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                </span>
-              </span>
-              <div>
-                Scontrino &amp; Comanda 15ms
-                <span class="out-meta">Stampa ESC/POS senza finestre</span>
+          <div class="mock-frame" aria-hidden="true">
+            <div class="latency-metric">
+              <span class="latency-big">4</span>
+              <span class="latency-unit">ms spooler</span>
+            </div>
+            <div class="latency-bars">
+              <div class="lat-bar-row">
+                <span>SagraPOS v2.0 (raw-print --daemon)</span>
+                <div class="lat-track"><div class="lat-fill lat-fill--fast"></div></div>
+              </div>
+              <div class="lat-bar-row">
+                <span>Stampa browser / PowerShell (6.200ms)</span>
+                <div class="lat-track"><div class="lat-fill lat-fill--slow"></div></div>
               </div>
             </div>
+          </div>
 
-            <div class="flow-chip-out">
-              <span class="out-avatar" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                <span class="out-check">
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                </span>
-              </span>
-              <div>
-                Schermo Cucina KDS Live
-                <span class="out-meta">Ordini con timer su tablet o TV</span>
+          <div>
+            <h3 class="bento-title">Stampa termica <em>istantanea</em></h3>
+            <p class="bento-desc">
+              Daemon nativo persistente in memoria su Windows e CUPS su macOS. Ignora automaticamente "Print to PDF", rileva POS-80 USB/LAN e stampa senza mai aprire finestre di dialogo.
+            </p>
+          </div>
+        </article>
+
+        <!-- Card 03 (5 cols) -->
+        <article class="bento-card bento-span-5" data-reveal style="--rd:140ms">
+          <div class="bento-top">
+            <span class="bento-index">03 / CUCINA KDS</span>
+            <span class="bento-tag">/kds Real-Time</span>
+          </div>
+
+          <div class="mock-frame" aria-hidden="true">
+            <div class="kds-mini-head">
+              <span>ORDINE #0142 · TAVOLO 5</span>
+              <span class="kds-pill-ok">2 min</span>
+            </div>
+            <div class="mock-row">
+              <span>2× Stinco con patate · <em>Crauti a parte</em></span>
+              <span class="mock-code">CUCINA</span>
+            </div>
+            <div class="mock-row">
+              <span>Tasto rapido: <strong>Svuota KDS</strong></span>
+              <span class="kds-pill-ok">PRONTO ✓</span>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="bento-title">Schermo Cucina <em>senza carta</em></h3>
+            <p class="bento-desc">
+              Apri <code>/kds</code> su qualsiasi tablet o smart TV. Timer d'attesa a colori, filtro per reparto, chiusura singola o svuotamento rapido della coda senza mai alterare gli incassi.
+            </p>
+          </div>
+        </article>
+
+        <!-- Card 04 (7 cols) -->
+        <article class="bento-card bento-span-7" data-reveal style="--rd:220ms">
+          <div class="bento-top">
+            <span class="bento-index">04 / MULTI-CASSA &amp; REPORT</span>
+            <span class="bento-tag">SQLite WAL · Socket.IO</span>
+          </div>
+
+          <div class="mock-frame" aria-hidden="true">
+            <div class="mock-row">
+              <span class="mock-code">HOTSPOT / LAN</span>
+              <span class="mock-price">http://192.168.43.150:3000</span>
+            </div>
+            <div class="net-grid">
+              <div class="net-node">
+                <strong>Cassa 1 Server</strong>
+                <span>DB WAL + POS</span>
+              </div>
+              <div class="net-node">
+                <strong>Casse Client</strong>
+                <span>Sync &lt;20ms</span>
+              </div>
+              <div class="net-node">
+                <strong>Chiusura Z</strong>
+                <span>Lettura X + CSV</span>
               </div>
             </div>
+          </div>
 
-            <div class="flow-chip-out">
-              <span class="out-avatar" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-                <span class="out-check">
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                </span>
-              </span>
-              <div>
-                Multi-Cassa via Hotspot
-                <span class="out-meta">Sync in tempo reale via Socket.IO</span>
-              </div>
+          <div>
+            <h3 class="bento-title">Funziona <em>anche senza Wi-Fi</em></h3>
+            <p class="bento-desc">
+              Attiva l'hotspot di uno smartphone e collega PC, iPad e schermi cucina in tempo reale. A fine serata stampi Lettura X, Chiusura Z ed esporti il foglio Excel (CSV) in un clic.
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 02 — QUICKSTART (Editorial Split + Numbered Hairline Rows)
+       ====================================================================== -->
+  <section class="section" id="avvio">
+    <div class="container">
+      <div class="split-editorial">
+        <div class="sticky-col">
+          <div class="mono-kicker">[ 02 ] Avvio Rapido</div>
+          <h2 class="section-h2" data-reveal>
+            Dal file ZIP alla <em>prima comanda</em> in tre minuti.
+          </h2>
+          <p class="section-aside" style="margin-top:18px" data-reveal>
+            Progettato per volontari non tecnici: nessun database esterno, nessuna configurazione di rete manuale e auto-installer integrato su Windows.
+          </p>
+        </div>
+
+        <div class="step-rows">
+          <div class="step-row" data-reveal style="--rd:0ms">
+            <span class="step-idx">01</span>
+            <div>
+              <h3>Scarica lo ZIP ed estrai la cartella</h3>
+              <p>
+                Scarica il pacchetto ufficiale <strong>v2.0</strong> qui sotto ed estrailo sul Desktop. Su Windows, se manca <code>Node.js LTS</code>, lo script lo installa in automatico premendo un solo tasto.
+              </p>
             </div>
+          </div>
 
-            <div class="flow-chip-out">
-              <span class="out-avatar" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                <span class="out-check">
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                </span>
-              </span>
-              <div>
-                Chiusura Z &amp; Export Excel
-                <span class="out-meta">Incassi netti, sconti e reparti</span>
-              </div>
+          <div class="step-row" data-reveal style="--rd:90ms">
+            <span class="step-idx">02</span>
+            <div>
+              <h3>Doppio clic su SagraPOS.bat o SagraPOS.app</h3>
+              <p>
+                Un unico pacchetto vale per tutti i computer: scegli <code>[1] Cassa 1 Server</code> sul PC principale e <code>[2] Cassa Aggiuntiva</code> sugli altri portatili. Dal secondo avvio parte da solo in 4 secondi.
+              </p>
+            </div>
+          </div>
+
+          <div class="step-row" data-reveal style="--rd:180ms">
+            <span class="step-idx">03</span>
+            <div>
+              <h3>Collega tablet e casse su Wi-Fi o Hotspot</h3>
+              <p>
+                La Cassa 1 mostra il suo indirizzo locale. Su Windows premi <code>[F]</code> per sbloccare in automatico Windows Firewall anche sugli Hotspot mobili; sugli iPad basta aprire il browser.
+              </p>
+            </div>
+          </div>
+
+          <div class="step-row" data-reveal style="--rd:270ms">
+            <span class="step-idx">04</span>
+            <div>
+              <h3>Importa il menu e stampa sotto i 5ms</h3>
+              <p>
+                Carica il listino da testo o Excel CSV in <em>Amministrazione</em>, personalizza intestazione e logo della Pro Loco, esegui la stampa di prova e apri gli stand.
+              </p>
             </div>
           </div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ====================================================================
-         FEATURES SECTION (3-Column Bespoke Mini-UI Cards)
-         ==================================================================== -->
-    <section class="section" id="funzionalita">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="eyebrow-pill">Funzionalità</div>
-          <h2 class="section-title">
-            Trasforma Ogni Stand in un
-            <span class="inline-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-              </svg>
-            </span>
-            <span class="accent">Sistema Professionale</span>
+  <!-- ======================================================================
+       SECTION 03 — SIMULATOR + DOWNLOAD VAULT (v2.0 + v1.0 Legacy Fallback)
+       ====================================================================== -->
+  <section class="section" id="download">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="mono-kicker">[ 03 ] Distribuzione Ufficiale</div>
+          <h2 class="section-h2" data-reveal>
+            Gratuito per sempre. <em>Nessun vincolo.</em>
           </h2>
-          <p class="section-subtitle">
-            Tutto ciò che serve per incassare veloce, dividere le comande tra cucina e bar e chiudere i conti della serata con precisione.
-          </p>
         </div>
-
-        <div class="features-grid">
-          <!-- Card 1 -->
-          <article class="card feature-card reveal">
-            <div>
-              <h3 class="card-title">Cassa Touch &amp; Scorte a 3 Livelli</h3>
-              <p class="card-desc">
-                Catalogo per categorie, ricerca istantanea, varianti e note cucina. Il semaforo scorte si aggiorna live su tutte le casse e il carrello resta salvato anche se ricarichi la pagina.
-              </p>
-            </div>
-            <div class="mini-ui" aria-hidden="true">
-              <div class="mini-pos-list">
-                <div class="mini-pos-row">
-                  <div class="mini-pos-left">
-                    <span class="stock-dot stock-dot--green"></span>
-                    <div>
-                      <div class="mini-pos-name">Stinco con patate o crauti</div>
-                      <div class="mini-pos-cat">Cucina · 48 porzioni rimaste</div>
-                    </div>
-                  </div>
-                  <span class="mini-pos-price">€14,00</span>
-                </div>
-                <div class="mini-pos-row">
-                  <div class="mini-pos-left">
-                    <span class="stock-dot stock-dot--amber"></span>
-                    <div>
-                      <div class="mini-pos-name">Polenta dorata con fonduta</div>
-                      <div class="mini-pos-cat">Cucina · Scorta bassa (6)</div>
-                    </div>
-                  </div>
-                  <span class="mini-pos-price">€6,50</span>
-                </div>
-                <div class="mini-pos-row">
-                  <div class="mini-pos-left">
-                    <span class="stock-dot stock-dot--red"></span>
-                    <div>
-                      <div class="mini-pos-name">Birra Scura alla Spina</div>
-                      <div class="mini-pos-cat">Birre · Esaurito in tempo reale</div>
-                    </div>
-                  </div>
-                  <span class="mini-pos-price">€6,00</span>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <!-- Card 2 -->
-          <article class="card feature-card reveal">
-            <div>
-              <h3 class="card-title">Stampa Termica Diretta ESC/POS</h3>
-              <p class="card-desc">
-                Zero finestre di dialogo del browser: scontrino cliente alla cassa e talloncini comanda separati per cucina e bar via USB o LAN (porta 9100), con ristampa e storno rapido.
-              </p>
-            </div>
-            <div class="mini-ui" aria-hidden="true">
-              <div class="mini-receipt-wrap">
-                <div class="mini-ticket">
-                  <div class="mini-ticket-head">
-                    <span>Scontrino #142</span>
-                    <span class="mini-ticket-tag">C1</span>
-                  </div>
-                  <div class="mini-ticket-line"><span>2x Stinco</span><span>28,00</span></div>
-                  <div class="mini-ticket-line"><span>2x Birra</span><span>10,00</span></div>
-                  <div class="mini-ticket-line"><span>1x Patatine</span><span>3,50</span></div>
-                  <div class="mini-ticket-total"><span>TOTALE</span><span>€41,50</span></div>
-                </div>
-                <div class="mini-ticket">
-                  <div class="mini-ticket-head">
-                    <span>Comanda</span>
-                    <span class="mini-ticket-tag mini-ticket-tag--green">CUCINA</span>
-                  </div>
-                  <div class="mini-ticket-line"><span>2x Stinco</span><span>#142</span></div>
-                  <div class="mini-ticket-line"><span>1x Patatine</span><span>#142</span></div>
-                  <div class="mini-ticket-note">Nota: Crauti a parte</div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <!-- Card 3 -->
-          <article class="card feature-card reveal">
-            <div>
-              <h3 class="card-title">Report Live, Lettura X &amp; Chiusura Z</h3>
-              <p class="card-desc">
-                Controlla incassi lordi e netti, contanti vs carta, sconti e venduto per singolo piatto. Filtra per singola cassa o totale festa ed esporta in Excel/CSV con un clic.
-              </p>
-            </div>
-            <div class="mini-ui" aria-hidden="true">
-              <div class="mini-chart-head">
-                <span class="mini-chart-label">Incasso Serata</span>
-                <div class="mini-chart-legend">
-                  <span><i class="legend-dot" style="background:#2563eb;"></i>Contanti</span>
-                  <span><i class="legend-dot" style="background:#10b981;"></i>Carta</span>
-                </div>
-              </div>
-              <svg viewBox="0 0 260 92" width="100%" height="92">
-                <defs>
-                  <linearGradient id="areaBlue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22" />
-                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-                <line x1="0" y1="22" x2="260" y2="22" stroke="#e2e8f0" stroke-dasharray="3 3" />
-                <line x1="0" y1="54" x2="260" y2="54" stroke="#e2e8f0" stroke-dasharray="3 3" />
-                <path d="M0 78 C35 72, 55 58, 90 52 C125 46, 155 34, 190 28 C215 24, 238 14, 260 10 L260 90 L0 90 Z" fill="url(#areaBlue)" />
-                <path d="M0 78 C35 72, 55 58, 90 52 C125 46, 155 34, 190 28 C215 24, 238 14, 260 10" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" />
-                <path d="M0 84 C40 80, 75 72, 115 68 C150 65, 185 52, 220 46 C238 43, 250 38, 260 35" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              <div class="mini-chart-footer">
-                <span>Chiusura Z · 312 ordini</span>
-                <span class="mini-pill-export">Export CSV</span>
-              </div>
-            </div>
-          </article>
-        </div>
+        <p class="section-aside" data-reveal>
+          Calcola il risparmio rispetto ai sistemi a noleggio e scarica subito la Versione 2.0 per Windows o macOS.
+        </p>
       </div>
-    </section>
 
-    <!-- ====================================================================
-         BENEFITS SECTION (3x2 Asymmetric Bento Grid)
-         ==================================================================== -->
-    <section class="section" id="vantaggi" style="padding-top:32px;">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="eyebrow-pill">Vantaggi</div>
-          <h2 class="section-title">
-            Costruito per Reggere le
-            <span class="inline-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-              </svg>
-            </span>
-            <span class="accent">Serate Piene</span>
-          </h2>
-          <p class="section-subtitle">
-            Nato sul campo per eliminare blocchi di stampa, errori nei resti e cavi di rete impossibili nelle piazze e nei tendoni.
-          </p>
+      <div class="download-vault" data-reveal>
+        <!-- Left: Minimal Interactive Festa Simulator -->
+        <div class="sim-box">
+          <div>
+            <div class="mono-kicker" style="margin-bottom:22px">Simulatore Festa</div>
+
+            <div style="display:flex;flex-direction:column;gap:22px">
+              <div class="slider-item">
+                <div class="slider-head">
+                  <label for="simCasse">Postazioni cassa attive</label>
+                  <span class="slider-val" id="valCasse">3 casse</span>
+                </div>
+                <input type="range" id="simCasse" class="studio-range" min="1" max="10" step="1" value="3" />
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-head">
+                  <label for="simOrdini">Ordini per serata</label>
+                  <span class="slider-val" id="valOrdini">450 ordini</span>
+                </div>
+                <input type="range" id="simOrdini" class="studio-range" min="100" max="2500" step="50" value="450" />
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-head">
+                  <label for="simSerate">Serate di festa all'anno</label>
+                  <span class="slider-val" id="valSerate">6 serate</span>
+                </div>
+                <input type="range" id="simSerate" class="studio-range" min="1" max="20" step="1" value="6" />
+              </div>
+            </div>
+          </div>
+
+          <div class="sim-readout">
+            <div class="sim-kpi">
+              <div class="sim-kpi-label">Risparmio / anno</div>
+              <div class="sim-kpi-num sim-kpi-num--accent" id="outRisparmio">€1.080</div>
+            </div>
+            <div class="sim-kpi">
+              <div class="sim-kpi-label">Scontrini / anno</div>
+              <div class="sim-kpi-num" id="outOrdiniAnno">2.700</div>
+            </div>
+            <div class="sim-kpi">
+              <div class="sim-kpi-label">Architettura</div>
+              <div class="sim-kpi-num" id="outSetup" style="font-size:15px;padding-top:4px">1 Server + 2 Client</div>
+            </div>
+            <div class="sim-kpi">
+              <div class="sim-kpi-label">Coda risparmiata</div>
+              <div class="sim-kpi-num" id="outTempo" style="font-size:17px;padding-top:2px">~4h 30m</div>
+            </div>
+          </div>
         </div>
 
-        <div class="bento-grid">
-          <!-- Tile 1: Hotspot & Offline -->
-          <article class="card bento-card reveal">
-            <div class="bento-visual" aria-hidden="true">
-              <div class="hotspot-visual">
-                <div class="hotspot-nodes">
-                  <span class="node-chip"><i class="live-dot"></i>Cassa 1</span>
-                  <span class="node-chip"><i class="live-dot"></i>Cassa 2</span>
-                  <span class="node-chip"><i class="live-dot"></i>KDS Cucina</span>
-                </div>
-                <div class="hotspot-hub">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-                </div>
-                <span class="hotspot-ip">Hotspot · 192.168.43.150:3000</span>
-              </div>
+        <!-- Right: Download Panel with OS Switcher -->
+        <div class="dl-panel">
+          <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="os-tabs" role="tablist" aria-label="Sistema operativo">
+              <button type="button" class="os-tab is-active" id="btnWindows" role="tab" aria-selected="true">Windows 10/11</button>
+              <button type="button" class="os-tab" id="btnMac" role="tab" aria-selected="false">macOS Apple</button>
             </div>
-            <div>
-              <h3 class="card-title">100% Offline &amp; Pronto per Hotspot</h3>
-              <p class="card-desc">
-                Database SQLite locale senza server esterni. Se manca il Wi-Fi, basta l'hotspot di uno smartphone per collegare tutti i PC e i tablet.
-              </p>
-            </div>
-          </article>
 
-          <!-- Tile 2: Real-time Speed & Live Metrics -->
-          <article class="card bento-card reveal">
-            <div class="bento-visual" aria-hidden="true">
-              <div class="bars-visual">
-                <div class="live-badge">Live · 42 ordini / 10 min</div>
-                <div class="eq-bars">
-                  <div class="eq-bar" style="height:34%;"></div>
-                  <div class="eq-bar" style="height:56%;"></div>
-                  <div class="eq-bar" style="height:44%;"></div>
-                  <div class="eq-bar eq-bar--blue" style="height:78%;"></div>
-                  <div class="eq-bar eq-bar--blue" style="height:96%;"></div>
-                  <div class="eq-bar" style="height:68%;"></div>
-                  <div class="eq-bar" style="height:84%;"></div>
-                  <div class="eq-bar eq-bar--blue" style="height:62%;"></div>
-                  <div class="eq-bar" style="height:48%;"></div>
-                  <div class="eq-bar" style="height:74%;"></div>
-                </div>
-              </div>
+            <div class="dl-price-row">
+              <div class="dl-price">€0<small>/ per sempre</small></div>
+              <span class="dl-launcher-badge" id="dlLauncherBadge">SagraPOS.bat</span>
             </div>
-            <div>
-              <h3 class="card-title">Schermo Cucina KDS in Tempo Reale</h3>
-              <p class="card-desc">
-                Apri <code>/kds</code> su qualsiasi tablet o smart TV in cucina: gli ordini arrivano all'istante con timer di attesa e tasto "PRONTO ✓".
-              </p>
-            </div>
-          </article>
 
-          <!-- Tile 3: Zero Print Latency Ribbon -->
-          <article class="card bento-card reveal">
-            <div class="bento-visual" aria-hidden="true">
-              <div class="ribbon-visual">
-                <div class="status-strip status-strip--muted">
-                  <span>Finestra stampa OS</span>
-                  <span style="color:#f43f5e;">6.2s · Lento</span>
-                </div>
-                <div class="print-ribbon">SagraPOS Native Daemon · &lt;5ms</div>
-                <div class="status-strip status-strip--ok">
-                  <span>POS-80 USB / LAN</span>
-                  <span style="color:#059669;">Stampato ✓</span>
-                </div>
-              </div>
+            <div class="dl-note" id="dlQuickSteps">
+              <strong>Avvio Windows:</strong> estrai tutto lo ZIP e fai doppio clic su <code>SagraPOS.bat</code>. Se manca Node.js premi <strong>[S]</strong> per l'installazione automatica.
             </div>
-            <div>
-              <h3 class="card-title">Stampa Istantanea Senza Blocchi</h3>
-              <p class="card-desc">
-                Daemon nativo persistente Windows <code>raw-print.exe</code> in memoria (zero file temporanei, &lt;5ms) e print-agent CUPS su macOS, senza alcuna finestra di dialogo.
-              </p>
-            </div>
-          </article>
 
-          <!-- Tile 4: Fast Touch Checkout & Sospesi -->
-          <article class="card bento-card reveal">
-            <div class="bento-visual" aria-hidden="true">
-              <div class="checkout-visual">
-                <div class="checkout-total-row">
-                  <span class="checkout-total-label">Totale ordine</span>
-                  <span class="checkout-total-val">€23,50</span>
-                </div>
-                <div class="cash-pills">
-                  <span class="cash-pill">+5€</span>
-                  <span class="cash-pill">+10€</span>
-                  <span class="cash-pill">+20€</span>
-                  <span class="cash-pill cash-pill--active">+50€</span>
-                </div>
-                <div class="checkout-resto">
-                  <span>Resto automatico</span>
-                  <span>€26,50</span>
-                </div>
-              </div>
-            </div>
-            <div>
-              <h3 class="card-title">Checkout Rapido, Sconti &amp; Sospesi</h3>
-              <p class="card-desc">
-                Banconote veloci, calcolo resto automatico, sconti in € o %, omaggi e tavoli sospesi isolati per ogni singolo cassiere.
-              </p>
-            </div>
-          </article>
+            <ul class="dl-list">
+              <li>Nuova UI Touch v2.0</li>
+              <li>Daemon Win32 &lt;5ms</li>
+              <li>Schermo Cucina KDS + Svuota</li>
+              <li>Hotspot &amp; Firewall 1-clic</li>
+              <li>Codici QR Base36 Pro Loco</li>
+              <li>Chiusura Z &amp; Export Excel</li>
+            </ul>
+          </div>
 
-          <!-- Tile 5: Single File Multi-Station -->
-          <article class="card bento-card reveal">
-            <div class="bento-visual" aria-hidden="true">
-              <div class="orbit-visual">
-                <div class="orbit-ring"></div>
-                <div class="orbit-center">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                </div>
-                <span class="orbit-sat orbit-sat--1">Windows 11</span>
-                <span class="orbit-sat orbit-sat--2">macOS</span>
-                <span class="orbit-sat orbit-sat--3">Cassa 2/3</span>
-                <span class="orbit-sat orbit-sat--4">Tablet / QR</span>
-              </div>
-            </div>
-            <div>
-              <h3 class="card-title">Un Solo Programma per Tutti i PC</h3>
-              <p class="card-desc">
-                Lo stesso pacchetto fa da Server (Cassa 1) e da Cassa Aggiuntiva. Ricorda la scelta al riavvio e include anche il codice ordine QR Pro Loco.
-              </p>
-            </div>
-          </article>
-
-          <!-- Tile 6: CTA Highlight Card -->
-          <article class="card bento-card bento-card--cta reveal">
-            <div>
-              <div class="cta-tile-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="dl-cta-row">
+              <a
+                href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip"
+                class="btn btn--chrome btn--lg"
+                style="flex:1"
+              >
+                <span>Scarica v2.0 (ZIP Ufficiale)</span>
+                <svg class="btn-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
                 </svg>
-              </div>
-              <h3 class="card-title">Pronto in 3 Minuti per la Tua Pro Loco</h3>
-              <p class="card-desc">
-                Nessuna installazione complessa, nessun canone mensile e nessun tecnico esterno. Scarichi lo ZIP, fai doppio clic e inizi subito a vendere.
-              </p>
-            </div>
-            <div>
-              <a href="#download" class="btn-dark btn-dark--sm">
-                <span>Scarica ora gratis</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </a>
+
+              <a
+                href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v1-legacy.zip"
+                class="btn btn--ghost btn--lg"
+                title="Scarica la prima versione classica come fallback"
+              >
+                <span>v1.0 Classica</span>
               </a>
             </div>
-          </article>
-        </div>
-      </div>
-    </section>
 
-    <!-- ====================================================================
-         ONBOARDING: 4 NUMBERED STEPS (01 - 04)
-         ==================================================================== -->
-    <section class="section" id="come-funziona">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="eyebrow-pill">Avvio Rapido</div>
-          <h2 class="section-title">
-            Dalla Cartella alla Cassa Attiva in
-            <span class="accent">4 Semplici Passi</span>
-          </h2>
-          <p class="section-subtitle">
-            Al primo avvio SagraPOS prepara automaticamente dipendenze, build e database SQLite locale senza comandi da terminale.
-          </p>
-        </div>
-
-        <div class="steps-stack">
-          <!-- Step 01 -->
-          <div class="step-card reveal">
-            <div>
-              <div class="step-number-bg">01</div>
-              <span class="step-pill">Step 1</span>
-              <h3 class="step-title">Scarica SagraPOS ed Estrai la Cartella</h3>
-              <p class="step-desc">
-                Scarica il pacchetto ufficiale direttamente da questa pagina ed estrai tutto lo ZIP. Su Windows, se manca <strong>Node.js LTS</strong>, <code>SagraPOS.bat</code> lo scarica e lo installa automaticamente con un solo tasto!
-              </p>
-            </div>
-            <div class="step-preview" aria-hidden="true">
-              <div class="preview-file-card">
-                <div style="display:flex;align-items:center;gap:12px;">
-                  <div class="preview-file-badge">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  </div>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:#0b1120;">SagraPOS-main.zip</div>
-                    <div style="font-size:11px;color:#64748b;">Windows + macOS · Pacchetto unico</div>
-                  </div>
-                </div>
-                <span class="mini-ticket-tag mini-ticket-tag--green">v2.0</span>
+            <div class="dl-utility">
+              <div style="display:flex;gap:16px;flex-wrap:wrap">
+                <a href="https://nodejs.org/it" target="_blank" rel="noopener noreferrer">Node.js LTS ↗</a>
+                <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+                <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/blob/main/COME_APRIRE.txt" target="_blank" rel="noopener noreferrer">Guida Rapida ↗</a>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <span class="node-chip">Windows: SagraPOS.bat</span>
-                <span class="node-chip">macOS: SagraPOS.app</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 02 -->
-          <div class="step-card reveal">
-            <div>
-              <div class="step-number-bg">02</div>
-              <span class="step-pill">Step 2</span>
-              <h3 class="step-title">Doppio Clic e Scegli Cassa 1 o Aggiuntiva</h3>
-              <p class="step-desc">
-                Avvia <code>SagraPOS.bat</code> (Windows) o <code>SagraPOS.app</code> (macOS). Scegli <strong>[1]</strong> sul PC principale che gestisce il database e <strong>[2]</strong> sugli altri portatili. La scelta viene salvata in automatico per i giorni successivi.
-              </p>
-            </div>
-            <div class="step-preview" aria-hidden="true">
-              <div class="preview-terminal">
-                <div class="term-dots">
-                  <span class="term-dot"></span>
-                  <span class="term-dot"></span>
-                  <span class="term-dot"></span>
-                </div>
-                <div><span class="term-hl">[1]</span> CASSA 1 — SERVER PRINCIPALE (Database + Cassa)</div>
-                <div><span class="term-hl">[2]</span> CASSA AGGIUNTIVA (Collega alla Cassa 1)</div>
-                <div style="color:#94a3b8;">[3] Reset configurazione salvata</div>
-                <div style="margin-top:8px;"><span class="term-ok">✓</span> Server pronto · Apertura browser automatica...</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 03 -->
-          <div class="step-card reveal">
-            <div>
-              <div class="step-number-bg">03</div>
-              <span class="step-pill">Step 3</span>
-              <h3 class="step-title">Collega Casse, Tablet e Cucina (Anche Hotspot)</h3>
-              <p class="step-desc">
-                Sulla Cassa 1 compare l'indirizzo di rete locale (anche tramite l'hotspot del cellulare). Inseriscilo sulle casse secondarie o aprilo da Chrome/Safari su smartphone e tablet per avere postazioni sincronizzate all'istante.
-              </p>
-            </div>
-            <div class="step-preview" aria-hidden="true">
-              <div class="ip-banner">
-                <div class="ip-banner-label">Indirizzo Rete Locale / Hotspot</div>
-                <div class="ip-banner-url">http://192.168.43.150:3000</div>
-              </div>
-              <div class="device-row">
-                <div class="device-pill">PC Cassa 2<span>Connesso ✓</span></div>
-                <div class="device-pill">Tablet Bar<span>Sync Live ✓</span></div>
-                <div class="device-pill">TV Cucina<span>/kds Attivo ✓</span></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 04 -->
-          <div class="step-card reveal">
-            <div>
-              <div class="step-number-bg">04</div>
-              <span class="step-pill">Step 4</span>
-              <h3 class="step-title">Carica il Listino, Testa la Stampante e Incassa</h3>
-              <p class="step-desc">
-                Da <em>Amministrazione</em> imposti intestazione, logo della Pro Loco, menu (anche tramite importazione rapida testo/CSV) e premi <strong>"Stampa di Prova"</strong>. Da quel momento lo scontrino esce in un lampo.
-              </p>
-            </div>
-            <div class="step-preview" aria-hidden="true">
-              <div class="mini-pos-list">
-                <div class="mini-pos-row">
-                  <div class="mini-pos-left">
-                    <span class="stock-dot stock-dot--green"></span>
-                    <div>
-                      <div class="mini-pos-name">Stampante Cassa (POS-80 USB)</div>
-                      <div class="mini-pos-cat">Stampa di prova completata · 18ms</div>
-                    </div>
-                  </div>
-                  <span class="mini-ticket-tag mini-ticket-tag--green">PRONTA</span>
-                </div>
-                <div class="mini-pos-row">
-                  <div class="mini-pos-left">
-                    <span class="stock-dot stock-dot--green"></span>
-                    <div>
-                      <div class="mini-pos-name">Listino Festa &amp; Categorie</div>
-                      <div class="mini-pos-cat">36 prodotti attivi · Import CSV pronto</div>
-                    </div>
-                  </div>
-                  <span class="mini-ticket-tag">ATTIVO</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         INTERACTIVE SIMULATOR (Festa / Sagra Savings & Architecture)
-         ==================================================================== -->
-    <section class="section" id="simulatore">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="eyebrow-pill">Simulatore Evento</div>
-          <h2 class="section-title">
-            Calcola Quanto Risparmia
-            <span class="inline-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-                <line x1="8" y1="6" x2="16" y2="6"></line>
-                <line x1="8" y1="11" x2="8.01" y2="11"></line>
-                <line x1="12" y1="11" x2="12.01" y2="11"></line>
-                <line x1="16" y1="11" x2="16.01" y2="11"></line>
-                <line x1="8" y1="15" x2="8.01" y2="15"></line>
-                <line x1="12" y1="15" x2="12.01" y2="15"></line>
-                <line x1="16" y1="15" x2="16.01" y2="15"></line>
-              </svg>
-            </span>
-            <span class="accent">la Tua Pro Loco</span>
-          </h2>
-          <p class="section-subtitle">
-            Regola i parametri della tua festa per vedere la configurazione consigliata e il risparmio annuo rispetto a sistemi a noleggio o abbonamento.
-          </p>
-        </div>
-
-        <div class="sim-shell reveal">
-          <!-- Left Controls -->
-          <div class="sim-controls">
-            <div>
-              <div class="sim-panel-title">Parametri della Festa</div>
-              <p style="font-size:12.5px;color:#64748b;">Stima basata su tariffe medie di noleggio cassa/software per eventi (€120/cassa per evento o canoni mensili).</p>
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-top">
-                <label for="simCasse">Postazioni cassa attive</label>
-                <span class="slider-value" id="valCasse">3 casse</span>
-              </div>
-              <input type="range" id="simCasse" class="custom-range" min="1" max="10" step="1" value="3" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-top">
-                <label for="simOrdini">Ordini per serata</label>
-                <span class="slider-value" id="valOrdini">450 ordini</span>
-              </div>
-              <input type="range" id="simOrdini" class="custom-range" min="100" max="2500" step="50" value="450" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-top">
-                <label for="simSerate">Serate di festa all'anno</label>
-                <span class="slider-value" id="valSerate">6 serate</span>
-              </div>
-              <input type="range" id="simSerate" class="custom-range" min="1" max="20" step="1" value="6" />
-            </div>
-
-            <div class="sim-summary-box">
-              <div class="sim-summary-label">Risparmio stimato all'anno con SagraPOS</div>
-              <div class="sim-summary-big" id="outRisparmio">€1.080</div>
-            </div>
-          </div>
-
-          <!-- Right Results -->
-          <div class="sim-results">
-            <div class="sim-result-card sim-result-card--primary">
-              <div class="sim-card-head">
-                <span class="sim-panel-title" style="margin:0;">La tua festa con SagraPOS</span>
-                <span class="sim-card-badge">Consigliato · €0 licenza</span>
-              </div>
-              <div class="sim-metrics-layout">
-                <div class="gauge-wrap">
-                  <svg width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
-                    <circle cx="70" cy="70" r="56" fill="none" stroke="#e2e8f0" stroke-width="11"></circle>
-                    <circle id="simGaugeArc" cx="70" cy="70" r="56" fill="none" stroke="url(#gaugeGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="70" transform="rotate(-90 70 70)" style="transition: stroke-dashoffset 0.35s ease;"></circle>
-                    <defs>
-                      <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#60a5fa" />
-                        <stop offset="100%" stop-color="#2563eb" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <div class="gauge-center">
-                    <span class="gauge-val" id="outOrdiniAnno">2.700</span>
-                    <span class="gauge-sub">scontrini / anno</span>
-                  </div>
-                </div>
-
-                <div class="sim-stat-grid">
-                  <div class="sim-stat">
-                    <div class="sim-stat-label">Costo software</div>
-                    <div class="sim-stat-num sim-stat-num--blue">€0 / anno</div>
-                  </div>
-                  <div class="sim-stat">
-                    <div class="sim-stat-label">Tempo risparmiato in coda</div>
-                    <div class="sim-stat-num" id="outTempo">~4h 30m</div>
-                  </div>
-                  <div class="sim-stat">
-                    <div class="sim-stat-label">Setup consigliato</div>
-                    <div class="sim-stat-num" id="outSetup" style="font-size:14.5px;">1 Server + 2 Client</div>
-                  </div>
-                  <div class="sim-stat">
-                    <div class="sim-stat-label">Rete richiesta</div>
-                    <div class="sim-stat-num" id="outRete" style="font-size:14.5px;">Hotspot o Wi-Fi</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="sim-result-card">
-              <div class="sim-card-head">
-                <span class="sim-panel-title" style="margin:0;">Con soluzioni a noleggio o cloud</span>
-                <span class="sim-card-badge sim-card-badge--muted">Stima mercato</span>
-              </div>
-              <div class="sim-compare-row">
-                <div class="sim-stat">
-                  <div class="sim-stat-label">Noleggio / Canoni annui</div>
-                  <div class="sim-stat-num" id="outCostoAlt">€1.080</div>
-                </div>
-                <div class="sim-stat">
-                  <div class="sim-stat-label">Dipendenza internet</div>
-                  <div class="sim-stat-num" style="font-size:14.5px;color:#64748b;">Spesso obbligatoria</div>
-                </div>
-                <div class="sim-stat">
-                  <div class="sim-stat-label">Personalizzazione</div>
-                  <div class="sim-stat-num" style="font-size:14.5px;color:#64748b;">Bloccata / Extra</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         COMPARISON TABLE (SagraPOS vs Alternative)
-         ==================================================================== -->
-    <section class="section" id="confronto" style="padding-top:32px;">
-      <div class="container">
-        <div class="compare-layout">
-          <div class="compare-copy reveal">
-            <div class="eyebrow-pill">SagraPOS vs Alternative</div>
-            <h2 class="section-title">
-              Perché SagraPOS Batte
-              <span class="inline-badge" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-              <span class="accent">Ogni Alternativa</span>
-            </h2>
-            <p class="section-subtitle">
-              Ottieni la solidità di un sistema cassa professionale senza canoni annuali, senza blocchi quando salta internet e senza vincoli di hardware proprietario.
-            </p>
-            <a href="#download" class="btn-dark">
-              <span>Inizia Gratis Ora</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-            </a>
-          </div>
-
-          <div class="compare-table-card reveal">
-            <table class="compare-table" aria-label="Confronto tra SagraPOS e alternative">
-              <thead>
-                <tr>
-                  <th>Caratteristica</th>
-                  <th>Alternative</th>
-                  <th class="col-winner">SagraPOS</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Gratuito per Pro Loco ed Enti</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>Funziona al 100% Offline (anche Hotspot)</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>Stampa termica ESC/POS diretta (&lt;100ms)</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>Multi-cassa in tempo reale in un solo file</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>Schermo Cucina KDS incluso (/kds)</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>macOS, Windows 10/11 &amp; Tablet senza canoni</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-                <tr>
-                  <td>Chiusura Z, Lettura X &amp; Export Excel/CSV</td>
-                  <td><span class="cmp-icon cmp-icon--no" aria-label="No">✕</span></td>
-                  <td class="col-winner"><span class="cmp-icon cmp-icon--yes" aria-label="Sì">✓</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         BLUE GRADIENT DOWNLOAD SHOWCASE CARD
-         ==================================================================== -->
-    <section class="section" id="download">
-      <div class="container">
-        <div class="download-banner reveal">
-          <div class="download-top-bar">
-            <span class="download-eyebrow">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              Download Ufficiale · Versione 2.0 Touch &amp; Native Print
-            </span>
-
-            <div class="os-switch" role="tablist" aria-label="Seleziona sistema operativo">
-              <button class="os-btn is-active" id="btnWindows" role="tab" aria-selected="true" data-os="windows">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.55L10.35 4.5v7.1H3V5.55zm0 12.9l7.35 1.05v-7H3v5.95zm8.25 1.18L21 21v-8.4h-9.75v7.03zm0-15.26v7.23H21V3l-9.75 1.37z"/></svg>
-                WINDOWS 10/11
-              </button>
-              <button class="os-btn" id="btnMac" role="tab" aria-selected="false" data-os="macos">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.68-.83 1.14-1.98 1.01-3.12-.98.04-2.17.65-2.87 1.48-.62.72-1.17 1.89-1.02 3.01 1.1.08 2.21-.55 2.88-1.37z"/></svg>
-                MACOS (APPLE)
+              <button type="button" class="copy-pill" id="copyCloneBtn">
+                <span id="copyCloneLabel">Copia git clone</span>
               </button>
             </div>
           </div>
-
-          <div class="download-grid">
-            <div class="download-left">
-              <div>
-                <h2 class="download-title">100% Gratuito.<br />Nessuna Sorpresa.</h2>
-                <p class="download-lead">
-                  Distribuito liberamente per Pro Loco, associazioni di volontariato, parrocchie e comitati feste. Nessun abbonamento, nessuna pubblicità e pieno controllo dei tuoi dati in locale.
-                </p>
-              </div>
-
-              <div class="download-quote">
-                <div class="download-quote-title">“Un solo pacchetto per tutta la festa”</div>
-                <p class="download-quote-text">
-                  Porti la stessa cartella su tutti i computer della sagra: sul primo scegli Cassa 1 (Server), sugli altri Cassa Aggiuntiva. Al primo avvio compila tutto da solo e apre la cassa nel browser.
-                </p>
-                <div class="download-quote-meta">
-                  <span style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.22);display:inline-flex;align-items:center;justify-content:center;font-weight:800;">SP</span>
-                  <span>SagraPOS v2.0.0 · Prerequisito unico: Node.js LTS</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="download-white-card">
-              <div>
-                <div class="dl-card-head">
-                  <div>
-                    <h3 class="dl-card-title">Pacchetto Completo SagraPOS</h3>
-                    <p class="dl-card-sub" id="dlCardSub">Include auto-installer Node.js, sblocco Firewall Hotspot e Daemon Stampa &lt;5ms.</p>
-                  </div>
-                  <span class="dl-os-pill" id="dlLauncherBadge">SagraPOS.bat</span>
-                </div>
-
-                <div class="dl-steps-mini" id="dlQuickSteps" style="margin-top:16px;">
-                  <strong>Avvio rapido Windows:</strong> estrai lo ZIP, assicurati di avere <strong>Node.js LTS</strong> e fai doppio clic su <code>SagraPOS.bat</code>.
-                </div>
-
-                <ul class="dl-checklist" style="margin-top:18px;">
-                  <li>
-                    <span class="dl-check-dot" aria-hidden="true">✓</span>
-                    Cassa POS Touch + Carrello persistente anti-spegnimento
-                  </li>
-                  <li>
-                    <span class="dl-check-dot" aria-hidden="true">✓</span>
-                    Stampa termica ESC/POS diretta (USB &amp; Ethernet 9100)
-                  </li>
-                  <li>
-                    <span class="dl-check-dot" aria-hidden="true">✓</span>
-                    Schermo Cucina KDS live &amp; Multi-cassa sincronizzata
-                  </li>
-                  <li>
-                    <span class="dl-check-dot" aria-hidden="true">✓</span>
-                    Lettura X, Chiusura Z &amp; Esportazione Excel (CSV)
-                  </li>
-                  <li>
-                    <span class="dl-check-dot" aria-hidden="true">✓</span>
-                    Codice sorgente completo &amp; auto-aggiornamento integrato
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <div class="dl-card-footer">
-                  <div class="dl-price">
-                    <span class="dl-price-val">€0</span>
-                    <span class="dl-price-unit">/ per sempre</span>
-                  </div>
-                  <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip" class="btn-dark">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Scarica ZIP Ufficiale</span>
-                  </a>
-                </div>
-
-                <div class="dl-secondary-row">
-                  <div class="dl-mini-links">
-                    <a href="https://nodejs.org/it" target="_blank" rel="noopener noreferrer" class="dl-mini-link">
-                      Scarica Node.js LTS ↗
-                    </a>
-                    <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v1-legacy.zip" class="dl-mini-link">
-                      Versione v1.0 (Classica) ↓
-                    </a>
-                    <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL" target="_blank" rel="noopener noreferrer" class="dl-mini-link">
-                      Repository GitHub ↗
-                    </a>
-                  </div>
-                  <button type="button" class="copy-cmd-btn" id="copyCloneBtn" title="Copia comando git clone">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    <span id="copyCloneLabel">Copia git clone</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ====================================================================
-         FAQ SECTION (2-Column Accordion)
-         ==================================================================== -->
-    <section class="section" id="faq">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="eyebrow-pill">FAQ</div>
-          <h2 class="section-title">
-            Domande
-            <span class="inline-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
-            </span>
-            <span class="accent">Frequenti</span>
-          </h2>
-          <p class="section-subtitle">
-            Risposte rapide alle domande più comuni di chi organizza sagre, feste patronali ed eventi gastronomici.
-          </p>
-        </div>
-
-        <div class="faq-grid reveal">
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Serve una connessione Internet durante la festa?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                <strong>No.</strong> SagraPOS salva tutto in un database locale SQLite. Internet serve solo la prima volta in cui prepari il computer per scaricare i componenti iniziali; durante l'evento lavora al 100% offline, anche collegando più PC tramite un router locale o l'hotspot di uno smartphone.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Quali stampanti termiche sono supportate?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                Qualsiasi stampante termica standard <strong>ESC/POS da 80mm o 58mm</strong> (come POS-80, Epson TM-T20/T88, Munbyn, Star e compatibili), collegata via <strong>USB</strong> oppure in rete <strong>Ethernet/LAN (porta 9100)</strong>. Puoi configurare stampanti indipendenti per ogni cassa e reparti cucina/bar.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Cos'è Node.js e perché è richiesto?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                Node.js è il motore gratuito che fa girare SagraPOS sul tuo PC o Mac. Si installa in 30 secondi da <code>nodejs.org</code> (versione LTS) cliccando "Avanti". Se manca, lo script di avvio di SagraPOS te lo segnala automaticamente aprendo la pagina corretta.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Posso collegare tablet o smartphone come casse volanti?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                <strong>Sì!</strong> Basta collegare il tablet o lo smartphone allo stesso Wi-Fi (o allo stesso Hotspot) della Cassa 1 e aprire nel browser l'indirizzo mostrato dal server (es. <code>http://192.168.43.150:3000</code>). Per la cucina, aggiungi <code>/kds</code> alla fine dell'indirizzo.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Cosa succede se si chiude il browser o salta la corrente?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                Il carrello in corso è salvato in locale nel browser (persistenza automatica): anche se ricarichi la pagina per errore, l'ordine non si svuota. Gli ordini già incassati e i report sono salvati immediatamente nel database SQLite della Cassa 1.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>È davvero gratuito per Pro Loco, parrocchie e associazioni?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                <strong>Sì, completamente gratuito e personalizzabile.</strong> Non esistono limiti di scontrini, licenze a scadenza o commissioni sulle vendite. Puoi scaricarlo, personalizzare l'intestazione e il logo della tua associazione e usarlo per tutte le feste che vuoi.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Come funziona la gestione di più casse contemporaneamente?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                Sulla Cassa 1 scegli l'opzione <code>[1] Server Principale</code>. Su tutti gli altri PC scegli <code>[2] Cassa Aggiuntiva</code> e digiti l'IP mostrato dalla Cassa 1. Le giacenze di magazzino, i prodotti esauriti e i report amministrativi si sincronizzano istantaneamente via Socket.IO.
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item" data-open="false">
-            <button class="faq-trigger" type="button" aria-expanded="false">
-              <span>Posso esportare i dati di fine serata in Excel?</span>
-              <span class="faq-plus" aria-hidden="true">+</span>
-            </button>
-            <div class="faq-panel">
-              <div class="faq-answer">
-                Sì. Nella sezione <em>Amministrazione</em> trovi il riepilogo live (Contanti vs Carta, lordo, netto, sconti, quantità per piatto), i pulsanti per <strong>Lettura X</strong> (parziale) e <strong>Chiusura Z</strong> (definitiva) e il pulsante di esportazione diretta in formato <strong>Excel / CSV</strong>.
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         BOTTOM CTA
-         ==================================================================== -->
-    <section class="bottom-cta">
-      <div class="container reveal">
-        <div class="eyebrow-pill">Pronto per la prossima sagra?</div>
-        <h2 class="section-title" style="max-width:640px;margin:0 auto 16px;">
-          Porta
-          <span class="inline-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="12" rx="2.5"></rect>
-              <path d="M7 20h10"></path>
-              <path d="M9 16v4"></path>
-              <path d="M15 16v4"></path>
-            </svg>
-          </span>
-          <span class="accent">SagraPOS</span> nella Tua Festa
-        </h2>
-        <p class="section-subtitle" style="margin-bottom:28px;">
-          Scarica il pacchetto ufficiale, avvialo in pochi clic su Windows o macOS e gestisci la prossima serata senza stress.
-        </p>
-        <div class="hero-actions">
-          <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip" class="btn-dark">
-            <span>Scarica SagraPOS Gratis</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-          </a>
-          <a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/blob/main/README.md" target="_blank" rel="noopener noreferrer" class="btn-ghost">
-            Leggi la Documentazione
-          </a>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ====================================================================
-       FOOTER + OVERSIZED SUBTLE WATERMARK
-       ==================================================================== -->
-  <footer class="site-footer">
+  <!-- ======================================================================
+       SECTION 04 — CURATED FAQ (Strict Hairline Monochrome Accordion)
+       ====================================================================== -->
+  <section class="section" id="faq">
     <div class="container">
-      <div class="footer-top">
+      <div class="section-head">
         <div>
-          <a href="#top" class="brand">
-            <span class="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="12" rx="2.5"></rect>
-                <path d="M7 20h10"></path>
-                <path d="M9 16v4"></path>
-                <path d="M15 16v4"></path>
-              </svg>
-            </span>
-            <span>SagraPOS</span>
+          <div class="mono-kicker">[ 04 ] Domande Frequenti</div>
+          <h2 class="section-h2" data-reveal>
+            Risposte chiare, <em>prima della festa.</em>
+          </h2>
+        </div>
+      </div>
+
+      <div class="faq-grid" data-reveal>
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Serve una connessione Internet durante la sagra?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              <strong>No.</strong> SagraPOS lavora al 100% offline con database SQLite locale in modalità WAL. Internet serve solo la primissima volta per preparare il PC; durante l'evento puoi collegare tutte le casse tramite un router locale o l'hotspot di uno smartphone.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Quali stampanti termiche funzionano senza driver complessi?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              Tutte le stampanti termiche <strong>ESC/POS da 80mm o 58mm</strong> (POS-80, Epson TM-T20/T88, Munbyn, Star, Xprinter, Rongta) via <strong>USB</strong> o <strong>LAN porta 9100</strong>. Su Windows il daemon nativo <code>raw-print.exe</code> stampa in meno di 5ms ignorando automaticamente "Print to PDF".
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Come funziona l'installazione di Node.js per chi non è esperto?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              Su Windows 10/11 non devi cercare nulla: avviando <code>SagraPOS.bat</code>, se Node.js manca ti basta premere <strong>[S]</strong> e il programma lo scarica e installa da solo tramite Winget o installer ufficiale LTS.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Posso tornare alla prima versione classica se preferisco?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              <strong>Sì.</strong> La prima versione è conservata integralmente su GitHub nel branch <code>v1-legacy</code> (tag <code>v1.0-legacy</code>) ed è scaricabile direttamente dal pulsante <em>v1.0 Classica</em> nella sezione Download qui sopra.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Posso usare iPad o smartphone come casse volanti o KDS?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              Sì: connetti il tablet allo stesso Wi-Fi o Hotspot della Cassa 1 e apri l'indirizzo mostrato dal server (es. <code>http://192.168.43.150:3000</code> per la cassa o <code>/kds</code> per la cucina). Su Windows premi <code>[F]</code> per sbloccare il Firewall Hotspot.
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item" data-open="false">
+          <button type="button" class="faq-btn" aria-expanded="false">
+            <span>Cosa succede se si chiude il browser o manca la corrente?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-panel">
+            <div class="faq-answer">
+              Il carrello in corso è salvato in locale (persistenza automatica): ricaricando la pagina non perdi nulla. Tutti gli ordini incassati e i report Chiusura Z sono salvati istantaneamente su SQLite WAL.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       ARCHITECTURAL FOOTER + GIANT EDGE-TO-EDGE MONOCHROME WORDMARK
+       ====================================================================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#top" class="logo">
+            <svg class="logo-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" stroke="currentColor" stroke-width="1.8" />
+              <path d="M7.5 9h9M7.5 13h5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="16.5" cy="14.5" r="2" fill="#ccf35a" />
+            </svg>
+            <span>SagraPOS<span class="logo-suffix">.v2</span></span>
           </a>
-          <p class="footer-desc">
-            Sistema cassa WebPOS open source progettato per Pro Loco, sagre patronali, feste campestri e associazioni. 100% offline, veloce e gratuito.
+          <p class="section-aside" style="margin-top:14px;font-size:13.5px">
+            Piattaforma cassa POS open source per Pro Loco, sagre, parrocchie e associazioni. 100% offline, veloce e gratuita.
           </p>
         </div>
 
         <div>
-          <div class="footer-col-title">Piattaforma</div>
+          <div class="footer-col-label">Navigazione</div>
           <ul class="footer-links">
-            <li><a href="#funzionalita">Funzionalità POS</a></li>
-            <li><a href="#vantaggi">Stampa ESC/POS &amp; KDS</a></li>
-            <li><a href="#come-funziona">Guida Avvio Rapido</a></li>
-            <li><a href="#simulatore">Simulatore Festa</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <div class="footer-col-title">Distribuzione</div>
-          <ul class="footer-links">
-            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip">Download v2.0 (Nuova UI)</a></li>
-            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v1-legacy.zip">Download v1.0 (Versione Classica)</a></li>
-            <li><a href="https://nodejs.org/it" target="_blank" rel="noopener noreferrer">Prerequisito Node.js LTS</a></li>
+            <li><a href="#manifesto">Manifesto</a></li>
+            <li><a href="#funzioni">Architettura &amp; KDS</a></li>
+            <li><a href="#avvio">Avvio Rapido</a></li>
             <li><a href="#faq">Domande Frequenti</a></li>
           </ul>
         </div>
 
         <div>
-          <div class="footer-col-title">GitHub &amp; Guide</div>
+          <div class="footer-col-label">Download</div>
+          <ul class="footer-links">
+            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip">SagraPOS v2.0 (ZIP)</a></li>
+            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v1-legacy.zip">SagraPOS v1.0 Classica</a></li>
+            <li><a href="https://nodejs.org/it" target="_blank" rel="noopener noreferrer">Node.js LTS</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-label">GitHub</div>
           <ul class="footer-links">
             <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL" target="_blank" rel="noopener noreferrer">Repository Ufficiale</a></li>
-            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/blob/main/README.md" target="_blank" rel="noopener noreferrer">README Tecnico</a></li>
-            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/blob/main/COME_APRIRE.txt" target="_blank" rel="noopener noreferrer">Guida Operatore</a></li>
+            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/blob/main/README.md" target="_blank" rel="noopener noreferrer">Documentazione</a></li>
             <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/issues" target="_blank" rel="noopener noreferrer">Segnala un Problema</a></li>
           </ul>
         </div>
       </div>
 
-      <div class="footer-watermark-wrap" aria-hidden="true">
-        <div class="footer-watermark">SagraPOS</div>
+      <div class="footer-wordmark-wrap" aria-hidden="true">
+        <div class="footer-wordmark">SAGRAPOS</div>
       </div>
 
-      <div class="footer-bar">
-        <span>SagraPOS · Distribuito liberamente per Pro Loco, associazioni ed enti.</span>
-        <span>Pubblicato tramite GitHub Pages · v2.0.0 Definitiva</span>
+      <div class="footer-bottom">
+        <span>SAGRAPOS · DISTRIBUITO LIBERAMENTE PER PRO LOCO ED ENTI</span>
+        <span>v2.0 · GITHUB PAGES</span>
       </div>
     </div>
   </footer>

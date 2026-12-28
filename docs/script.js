@@ -1,139 +1,306 @@
 /* ==========================================================================
-   SagraPOS Landing Page — Interactive Behaviors
-   Zero external dependencies, crisp accessible interactions
+   SagraPOS v2.0 — Distribution Site Interactions
+   - Seamless rAF video fade-loop (no hard cuts, reduced-motion safe)
+   - Fail-safe entrance animation cleanup (.is-in)
+   - Scroll-linked word-by-word manifesto reveal (Orvante technique)
+   - Viewport staggered reveals, simulator, OS switcher, FAQ, mobile menu
    ========================================================================== */
 
 (function () {
   'use strict';
 
-  // --------------------------------------------------------------------------
-  // 1. Mobile Navigation Drawer + Scroll Spy
-  // --------------------------------------------------------------------------
-  const navToggle = document.getElementById('navToggle');
-  const mobileDrawer = document.getElementById('mobileDrawer');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (navToggle && mobileDrawer) {
-    navToggle.addEventListener('click', () => {
-      const open = mobileDrawer.classList.toggle('is-open');
-      navToggle.setAttribute('aria-expanded', String(open));
+  // --------------------------------------------------------------------------
+  // 1. Fail-Safe Entrance Choreography Cleanup (releases transform for :hover)
+  // --------------------------------------------------------------------------
+  const appearEls = Array.from(document.querySelectorAll('.appear'));
+  appearEls.forEach((el) => {
+    el.addEventListener('animationend', (e) => {
+      if (e.target === el) el.classList.add('is-in');
     });
+  });
 
-    mobileDrawer.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileDrawer.classList.remove('is-open');
-        navToggle.setAttribute('aria-expanded', 'false');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const anyRunning = appearEls.some((el) =>
+        (el.getAnimations ? el.getAnimations() : []).some(
+          (a) => a.playState === 'running' || a.playState === 'finished'
+        )
+      );
+      if (!anyRunning || reduceMotion) {
+        appearEls.forEach((el) => el.classList.add('is-in'));
+      }
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 2. Seamless rAF Video Fade Loop (Zero Hard Cut, Pauses Off-Screen)
+  // --------------------------------------------------------------------------
+  const heroVideo = document.getElementById('heroVideo');
+  if (heroVideo) {
+    heroVideo.muted = true;
+    heroVideo.playsInline = true;
+    heroVideo.loop = false;
+
+    if (reduceMotion) {
+      heroVideo.removeAttribute('autoplay');
+      heroVideo.pause();
+      heroVideo.style.opacity = '0.88';
+    } else {
+      let raf = 0;
+      let timer = 0;
+      let fadingOut = false;
+
+      const fadeTo = (target, ms = 550) => {
+        cancelAnimationFrame(raf);
+        const from = parseFloat(heroVideo.style.opacity) || 0;
+        const t0 = performance.now();
+        const tick = (now) => {
+          const p = Math.min((now - t0) / ms, 1);
+          heroVideo.style.opacity = String((from + (target - from) * p).toFixed(3));
+          if (p < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      };
+
+      const startPlayback = (fadeIn) => {
+        fadingOut = false;
+        heroVideo.play().catch(() => {});
+        if (fadeIn) {
+          fadeTo(0.94, 650);
+        } else {
+          heroVideo.style.opacity = '0.94';
+        }
+      };
+
+      heroVideo.addEventListener('loadeddata', () => startPlayback(false));
+      heroVideo.addEventListener('canplay', () => {
+        if (heroVideo.paused) heroVideo.play().catch(() => {});
       });
+      heroVideo.addEventListener('timeupdate', () => {
+        const left = heroVideo.duration - heroVideo.currentTime;
+        if (!fadingOut && left > 0 && left <= 0.55) {
+          fadingOut = true;
+          fadeTo(0, 520);
+        }
+      });
+      heroVideo.addEventListener('ended', () => {
+        cancelAnimationFrame(raf);
+        heroVideo.style.opacity = '0';
+        timer = setTimeout(() => {
+          heroVideo.currentTime = 0;
+          startPlayback(true);
+        }, 100);
+      });
+
+      if (heroVideo.readyState >= 2) startPlayback(false);
+
+      // Pause video when scrolled past hero to save battery/GPU
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) {
+            heroVideo.play().catch(() => {});
+          } else {
+            clearTimeout(timer);
+            heroVideo.pause();
+          }
+        }).observe(heroVideo);
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. Full-Screen Mobile Menu (Burger Morph + Esc + Resize >= 901px)
+  // --------------------------------------------------------------------------
+  const burgerBtn = document.getElementById('burgerBtn');
+  const siteNav = document.getElementById('siteNav');
+  const menuBackdrop = document.getElementById('menuBackdrop');
+
+  const closeMenu = () => {
+    document.body.classList.remove('menu-open');
+    if (burgerBtn) {
+      burgerBtn.setAttribute('aria-expanded', 'false');
+      burgerBtn.setAttribute('aria-label', 'Apri menu');
+    }
+  };
+
+  if (burgerBtn) {
+    burgerBtn.addEventListener('click', () => {
+      const open = document.body.classList.toggle('menu-open');
+      burgerBtn.setAttribute('aria-expanded', String(open));
+      burgerBtn.setAttribute('aria-label', open ? 'Chiudi menu' : 'Apri menu');
     });
   }
 
-  const navLinks = Array.from(document.querySelectorAll('.nav-links .nav-link'));
-  const observedSections = navLinks
-    .map((link) => document.querySelector(link.getAttribute('href')))
-    .filter(Boolean);
+  if (siteNav) {
+    siteNav.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', closeMenu);
+    });
+  }
+  if (menuBackdrop) menuBackdrop.addEventListener('click', closeMenu);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMenu();
+  });
+  window.matchMedia('(min-width: 901px)').addEventListener('change', (e) => {
+    if (e.matches) closeMenu();
+  });
 
-  if (observedSections.length > 0 && 'IntersectionObserver' in window) {
-    const spy = new IntersectionObserver(
+  // --------------------------------------------------------------------------
+  // 4. Scroll-Linked Word-by-Word Manifesto Reveal (Orvante Pattern)
+  // --------------------------------------------------------------------------
+  const manifestoEl = document.getElementById('manifestoReveal');
+  if (manifestoEl) {
+    const splitWords = (node) => {
+      Array.from(node.childNodes).forEach((child) => {
+        if (child.nodeType === Node.ELEMENT_NODE) {
+          splitWords(child);
+          return;
+        }
+        if (child.nodeType !== Node.TEXT_NODE) return;
+        const frag = document.createDocumentFragment();
+        child.textContent.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) {
+            frag.append(' ');
+          } else {
+            const span = document.createElement('span');
+            span.className = 'sp';
+            span.textContent = part;
+            frag.append(span);
+          }
+        });
+        child.replaceWith(frag);
+      });
+    };
+
+    splitWords(manifestoEl);
+    const pieces = Array.from(manifestoEl.querySelectorAll('.sp'));
+    const N = pieces.length;
+
+    let lastP = -1;
+    let ticking = false;
+
+    const updateManifesto = () => {
+      ticking = false;
+      if (reduceMotion) {
+        pieces.forEach((s) => (s.style.opacity = '1'));
+        return;
+      }
+      const r = manifestoEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const p = Math.min(1, Math.max(0, (0.82 * vh - r.top) / (0.58 * vh + r.height)));
+      if (Math.abs(p - lastP) < 0.001) return;
+      lastP = p;
+
+      pieces.forEach((s, i) => {
+        const a = i / N - 0.1;
+        const b = i / N + 0.06;
+        const t = Math.min(1, Math.max(0, (p - a) / (b - a)));
+        s.style.opacity = (0.18 + 0.82 * t).toFixed(3);
+      });
+    };
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateManifesto);
+        }
+      },
+      { passive: true }
+    );
+    window.addEventListener('resize', updateManifesto);
+    updateManifesto();
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. Viewport-Triggered Staggered Reveals (Below the Fold + Hash Fail-Safe)
+  // --------------------------------------------------------------------------
+  const revealEls = Array.from(document.querySelectorAll('[data-reveal]'));
+  const revealVisible = () => {
+    const vh = window.innerHeight || 900;
+    revealEls.forEach((el) => {
+      if (el.classList.contains('is-in')) return;
+      const r = el.getBoundingClientRect();
+      if (r.top <= vh + 40) el.classList.add('is-in');
+    });
+  };
+
+  if (revealEls.length > 0 && 'IntersectionObserver' in window && !reduceMotion) {
+    const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            const id = '#' + entry.target.id;
-            navLinks.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === id));
+            entry.target.classList.add('is-in');
+            io.unobserve(entry.target);
           }
         });
       },
-      { rootMargin: '-35% 0px -55% 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px 40px 0px' }
     );
-    observedSections.forEach((sec) => spy.observe(sec));
+    revealEls.forEach((el) => io.observe(el));
+    window.addEventListener('hashchange', () => setTimeout(revealVisible, 60));
+    window.addEventListener('scroll', revealVisible, { passive: true });
+    if (window.location.hash) setTimeout(revealVisible, 80);
+  } else {
+    revealEls.forEach((el) => el.classList.add('is-in'));
   }
 
   // --------------------------------------------------------------------------
-  // 2. Interactive Festa / Sagra Simulator
+  // 6. Interactive Festa Simulator
   // --------------------------------------------------------------------------
   const elCasse = document.getElementById('simCasse');
   const elOrdini = document.getElementById('simOrdini');
   const elSerate = document.getElementById('simSerate');
-
   const valCasse = document.getElementById('valCasse');
   const valOrdini = document.getElementById('valOrdini');
   const valSerate = document.getElementById('valSerate');
-
   const outRisparmio = document.getElementById('outRisparmio');
-  const outCostoAlt = document.getElementById('outCostoAlt');
   const outOrdiniAnno = document.getElementById('outOrdiniAnno');
-  const outTempo = document.getElementById('outTempo');
   const outSetup = document.getElementById('outSetup');
-  const outRete = document.getElementById('outRete');
-  const gaugeArc = document.getElementById('simGaugeArc');
+  const outTempo = document.getElementById('outTempo');
 
   const euroFmt = new Intl.NumberFormat('it-IT', {
     style: 'currency',
     currency: 'EUR',
     maximumFractionDigits: 0,
   });
-
   const numFmt = new Intl.NumberFormat('it-IT');
 
-  function updateRangeFill(input) {
+  const updateRangeTrack = (input) => {
     if (!input) return;
-    const min = Number(input.min);
-    const max = Number(input.max);
-    const val = Number(input.value);
-    const pct = ((val - min) / (max - min)) * 100;
-    input.style.background = `linear-gradient(90deg, #2563eb 0%, #3b82f6 ${pct}%, #e2e8f0 ${pct}%)`;
-  }
+    const pct = ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100;
+    input.style.background = `linear-gradient(90deg, #ffffff 0%, #ffffff ${pct}%, rgba(255,255,255,0.16) ${pct}%)`;
+  };
 
-  function updateSimulator() {
+  const updateSimulator = () => {
     if (!elCasse || !elOrdini || !elSerate) return;
-
     const casse = Number(elCasse.value);
     const ordini = Number(elOrdini.value);
     const serate = Number(elSerate.value);
 
-    updateRangeFill(elCasse);
-    updateRangeFill(elOrdini);
-    updateRangeFill(elSerate);
+    updateRangeTrack(elCasse);
+    updateRangeTrack(elOrdini);
+    updateRangeTrack(elSerate);
 
     valCasse.textContent = casse === 1 ? '1 cassa' : `${casse} casse`;
     valOrdini.textContent = `${numFmt.format(ordini)} ordini`;
     valSerate.textContent = serate === 1 ? '1 serata' : `${serate} serate`;
 
-    // Annual receipts
     const ordiniAnno = ordini * serate;
+    const risparmio = Math.round(casse * serate * 60);
+    const minsSaved = Math.round((ordiniAnno * 6) / 60);
+    const hrs = Math.floor(minsSaved / 60);
+    const mins = minsSaved % 60;
 
-    // Conservative market estimate: ~€60/station/evening rental/software fee (capped reasonably per event pack)
-    // e.g. 3 casse * 6 serate * €60 = €1.080/year
-    const costoAlt = Math.round(casse * serate * 60);
-
-    // Time saved in queue: ~6 seconds saved per receipt (direct ESC/POS print + fast cash calc)
-    const totalMinutesSaved = Math.round((ordiniAnno * 6) / 60);
-    const hours = Math.floor(totalMinutesSaved / 60);
-    const mins = totalMinutesSaved % 60;
-    const tempoText = hours > 0 ? `~${hours}h ${mins}m` : `~${mins} min`;
-
-    // Recommended architecture
-    let setupText = '1 PC Cassa Server';
-    if (casse === 2) {
-      setupText = '1 Server + 1 Client';
-    } else if (casse > 2) {
-      setupText = `1 Server + ${casse - 1} Client`;
-    }
-
-    const reteText = casse <= 3 ? 'Hotspot o Wi-Fi' : 'Router Wi-Fi / LAN';
-
-    outRisparmio.textContent = euroFmt.format(costoAlt);
-    outCostoAlt.textContent = euroFmt.format(costoAlt);
+    outRisparmio.textContent = euroFmt.format(risparmio);
     outOrdiniAnno.textContent = numFmt.format(ordiniAnno);
-    outTempo.textContent = tempoText;
-    outSetup.textContent = setupText;
-    outRete.textContent = reteText;
-
-    // Animate SVG gauge arc (circumference = 2 * pi * 56 = 351.86)
-    if (gaugeArc) {
-      const circumference = 351.86;
-      const ratio = Math.min(1, Math.max(0.14, ordiniAnno / 18000));
-      gaugeArc.style.strokeDashoffset = String(circumference * (1 - ratio));
-    }
-  }
+    outTempo.textContent = hrs > 0 ? `~${hrs}h ${mins}m` : `~${mins} min`;
+    outSetup.textContent =
+      casse === 1 ? '1 PC Cassa Server' : `1 Server + ${casse - 1} Client`;
+  };
 
   [elCasse, elOrdini, elSerate].forEach((el) => {
     if (el) el.addEventListener('input', updateSimulator);
@@ -141,57 +308,43 @@
   updateSimulator();
 
   // --------------------------------------------------------------------------
-  // 3. Interactive OS Switcher in Download Showcase Card (Auto-detects OS)
+  // 7. OS Switcher (Auto-detects Windows vs macOS) + Copy git clone
   // --------------------------------------------------------------------------
   const btnWindows = document.getElementById('btnWindows');
   const btnMac = document.getElementById('btnMac');
-  const dlCardSub = document.getElementById('dlCardSub');
   const dlLauncherBadge = document.getElementById('dlLauncherBadge');
   const dlQuickSteps = document.getElementById('dlQuickSteps');
 
   const osConfigs = {
     windows: {
-      sub: 'Include auto-installer Node.js 1-clic, sblocco Firewall Hotspot e Daemon Stampa <5ms.',
       badge: 'SagraPOS.bat',
       steps:
-        '<strong>Avvio rapido Windows:</strong> estrai tutto lo ZIP e fai doppio clic su <code>SagraPOS.bat</code> (se manca Node.js, premi <strong>[S]</strong> per installarlo in automatico!).',
+        '<strong>Avvio Windows:</strong> estrai tutto lo ZIP e fai doppio clic su <code>SagraPOS.bat</code>. Se manca Node.js premi <strong>[S]</strong> per l\'installazione automatica.',
     },
     macos: {
-      sub: 'Include nuova icona macOS (Apple Silicon & Intel), rimozione quarantena e avvio 1-clic.',
       badge: 'SagraPOS.app',
       steps:
-        '<strong>Avvio rapido macOS:</strong> estrai lo ZIP, assicurati di avere <strong>Node.js LTS</strong> e fai doppio clic su <code>SagraPOS.app</code> (al primo avvio: tasto destro → Apri).',
+        '<strong>Avvio macOS:</strong> estrai lo ZIP e fai doppio clic su <code>SagraPOS.app</code> (o <code>SagraPOS.command</code>). Al primo avvio: tasto destro → Apri.',
     },
   };
 
-  function setOS(os) {
+  const setOS = (os) => {
+    const isWin = os === 'windows';
     const cfg = osConfigs[os] || osConfigs.windows;
     if (btnWindows && btnMac) {
-      const isWin = os === 'windows';
       btnWindows.classList.toggle('is-active', isWin);
       btnWindows.setAttribute('aria-selected', String(isWin));
       btnMac.classList.toggle('is-active', !isWin);
       btnMac.setAttribute('aria-selected', String(!isWin));
     }
-    if (dlCardSub) dlCardSub.textContent = cfg.sub;
     if (dlLauncherBadge) dlLauncherBadge.textContent = cfg.badge;
     if (dlQuickSteps) dlQuickSteps.innerHTML = cfg.steps;
-  }
+  };
 
   if (btnWindows) btnWindows.addEventListener('click', () => setOS('windows'));
   if (btnMac) btnMac.addEventListener('click', () => setOS('macos'));
+  setOS(/Macintosh|Mac OS X/i.test(navigator.userAgent || '') ? 'macos' : 'windows');
 
-  // Auto-detect visitor OS for a thoughtful first impression
-  const ua = navigator.userAgent || '';
-  if (/Macintosh|Mac OS X/i.test(ua)) {
-    setOS('macos');
-  } else {
-    setOS('windows');
-  }
-
-  // --------------------------------------------------------------------------
-  // 4. Copy git clone command button
-  // --------------------------------------------------------------------------
   const copyBtn = document.getElementById('copyCloneBtn');
   const copyLabel = document.getElementById('copyCloneLabel');
   const cloneCmd =
@@ -201,79 +354,47 @@
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(cloneCmd);
-        copyBtn.classList.add('is-copied');
-        copyLabel.textContent = 'Copiato ✓';
-        setTimeout(() => {
-          copyBtn.classList.remove('is-copied');
-          copyLabel.textContent = 'Copia git clone';
-        }, 2000);
       } catch {
-        // Fallback for non-HTTPS local preview
         const ta = document.createElement('textarea');
         ta.value = cloneCmd;
         document.body.appendChild(ta);
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        copyBtn.classList.add('is-copied');
-        copyLabel.textContent = 'Copiato ✓';
-        setTimeout(() => {
-          copyBtn.classList.remove('is-copied');
-          copyLabel.textContent = 'Copia git clone';
-        }, 2000);
       }
+      copyBtn.classList.add('is-copied');
+      copyLabel.textContent = 'Copiato ✓';
+      setTimeout(() => {
+        copyBtn.classList.remove('is-copied');
+        copyLabel.textContent = 'Copia git clone';
+      }, 2000);
     });
   }
 
   // --------------------------------------------------------------------------
-  // 5. Accessible FAQ Accordion
+  // 8. Hairline FAQ Accordion
   // --------------------------------------------------------------------------
   const faqItems = Array.from(document.querySelectorAll('.faq-item'));
-
   faqItems.forEach((item) => {
-    const trigger = item.querySelector('.faq-trigger');
+    const btn = item.querySelector('.faq-btn');
     const panel = item.querySelector('.faq-panel');
-    if (!trigger || !panel) return;
+    if (!btn || !panel) return;
 
-    trigger.addEventListener('click', () => {
-      const isOpen = item.getAttribute('data-open') === 'true';
-
-      // Close sibling items cleanly
+    btn.addEventListener('click', () => {
+      const open = item.getAttribute('data-open') === 'true';
       faqItems.forEach((other) => {
         if (other !== item && other.getAttribute('data-open') === 'true') {
           other.setAttribute('data-open', 'false');
-          const otherBtn = other.querySelector('.faq-trigger');
-          const otherPanel = other.querySelector('.faq-panel');
-          if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
-          if (otherPanel) otherPanel.style.maxHeight = '0px';
+          const ob = other.querySelector('.faq-btn');
+          const op = other.querySelector('.faq-panel');
+          if (ob) ob.setAttribute('aria-expanded', 'false');
+          if (op) op.style.maxHeight = '0px';
         }
       });
-
-      const nextOpen = !isOpen;
-      item.setAttribute('data-open', String(nextOpen));
-      trigger.setAttribute('aria-expanded', String(nextOpen));
-      panel.style.maxHeight = nextOpen ? `${panel.scrollHeight}px` : '0px';
+      const next = !open;
+      item.setAttribute('data-open', String(next));
+      btn.setAttribute('aria-expanded', String(next));
+      panel.style.maxHeight = next ? `${panel.scrollHeight}px` : '0px';
     });
   });
-
-  // --------------------------------------------------------------------------
-  // 6. Crisp Scroll Reveal
-  // --------------------------------------------------------------------------
-  const revealEls = Array.from(document.querySelectorAll('.reveal'));
-  if (revealEls.length > 0 && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.02, rootMargin: '0px 0px 40px 0px' }
-    );
-    revealEls.forEach((el) => observer.observe(el));
-  } else {
-    revealEls.forEach((el) => el.classList.add('is-visible'));
-  }
 })();
