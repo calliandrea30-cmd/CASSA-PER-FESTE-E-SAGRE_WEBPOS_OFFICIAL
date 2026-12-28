@@ -14,6 +14,8 @@ export interface Category {
     id: string;
     name: string;
     orderIndex: number;
+    quickNotes?: string;
+    printRole?: string;
 }
 export interface ProductVariant {
     id: string;
@@ -23,11 +25,15 @@ export interface ProductVariant {
 }
 export interface Product {
     id: string;
+    code?: number;
+    cod?: number;
     categoryId: string;
     name: string;
     price: number;
     available: boolean;
+    deleted?: boolean;
     stock?: number;
+    popularity?: number;
     imageUrl?: string;
     department?: string;
     variants?: ProductVariant[];
@@ -38,5 +44,6 @@ export interface CartItem {
     id: string;
     product: Product;
     variant?: ProductVariant;
+    note?: string;
     quantity: number;
 }

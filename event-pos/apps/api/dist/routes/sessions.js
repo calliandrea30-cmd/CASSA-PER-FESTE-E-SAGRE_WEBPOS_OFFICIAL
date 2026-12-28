@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = default_1;
 const prisma_1 = __importDefault(require("../lib/prisma"));
+const printCache_1 = require("../lib/printCache");
 async function default_1(fastify) {
     const getCurrentSession = async (eventId, stationId) => {
         let session = await prisma_1.default.cashSession.findFirst({
@@ -12,7 +13,7 @@ async function default_1(fastify) {
             include: {
                 orders: {
                     where: {
-                        status: { not: 'STORNATO' },
+                        status: { notIn: ['STORNATO', 'SUSPENDED'] },
                         ...(stationId ? { stationId } : {}),
                     },
                     include: {
@@ -45,32 +46,34 @@ async function default_1(fastify) {
         session.orders.forEach((o) => {
             let orderGross = 0;
             o.items.forEach((item) => {
-                const lineTotal = item.priceAtTime * item.quantity;
+                const itemPrice = Math.round((Number(item.priceAtTime) || 0) * 100) / 100;
+                const lineTotal = Math.round(itemPrice * item.quantity * 100) / 100;
                 orderGross += lineTotal;
                 const catName = item.product.category?.name || 'Generico';
-                categoryBreakdown[catName] = (categoryBreakdown[catName] ?? 0) + lineTotal;
+                categoryBreakdown[catName] = Math.round(((categoryBreakdown[catName] ?? 0) + lineTotal) * 100) / 100;
                 const prodName = item.variantName
                     ? `${item.product.name} [${item.variantName}]`
                     : item.product.name;
                 if (!productStats[prodName])
                     productStats[prodName] = { qty: 0, total: 0 };
                 productStats[prodName].qty += item.quantity;
-                productStats[prodName].total += lineTotal;
+                productStats[prodName].total = Math.round((productStats[prodName].total + lineTotal) * 100) / 100;
             });
-            totalGross += orderGross;
-            totalNet += o.totalAmount;
+            totalGross = Math.round((totalGross + orderGross) * 100) / 100;
+            const orderNet = Math.round((Number(o.totalAmount) || 0) * 100) / 100;
+            totalNet = Math.round((totalNet + orderNet) * 100) / 100;
             if (o.paymentType && paymentBreakdown[o.paymentType] !== undefined) {
-                paymentBreakdown[o.paymentType] += o.totalAmount;
+                paymentBreakdown[o.paymentType] = Math.round((paymentBreakdown[o.paymentType] + orderNet) * 100) / 100;
             }
         });
-        totalDiscount = totalGross - totalNet;
+        totalDiscount = Math.max(0, Math.round((totalGross - totalNet) * 100) / 100);
         return {
             id: session.id,
             openedAt: session.openedAt,
-            initialCash: session.initialCash,
+            initialCash: Math.round((Number(session.initialCash) || 0) * 100) / 100,
             orderCount: session.orders.length,
-            totalGross,
-            totalNet,
+            totalGross: Math.round(totalGross * 100) / 100,
+            totalNet: Math.round(totalNet * 100) / 100,
             totalDiscount,
             paymentBreakdown,
             categoryBreakdown,
@@ -93,10 +96,10 @@ async function default_1(fastify) {
         const session = await getCurrentSession(eventId);
         const metrics = calculateSessionMetrics(session);
         metrics.initialCash = Number(initialCash);
-        const settings = await prisma_1.default.setting.findUnique({ where: { id: 'default' } });
-        const printerConfigs = await prisma_1.default.printerConfig.findMany({
-            where: { station: { eventId } },
-        });
+        const [settings, printerConfigs] = await Promise.all([
+            (0, printCache_1.getCachedSettings)(),
+            (0, printCache_1.getCachedPrintersForEvent)(eventId),
+        ]);
         const printJob = await prisma_1.default.printJob.create({
             data: {
                 orderId: 'REPORT-X',
@@ -133,10 +136,10 @@ async function default_1(fastify) {
             },
         });
         // Stampa Z
-        const settings = await prisma_1.default.setting.findUnique({ where: { id: 'default' } });
-        const printerConfigs = await prisma_1.default.printerConfig.findMany({
-            where: { station: { eventId } },
-        });
+        const [settings, printerConfigs] = await Promise.all([
+            (0, printCache_1.getCachedSettings)(),
+            (0, printCache_1.getCachedPrintersForEvent)(eventId),
+        ]);
         const printJob = await prisma_1.default.printJob.create({
             data: {
                 orderId: 'REPORT-Z',

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ╔══════════════════════════════════════════════════════════════════════════╗
-# ║                  🏪 SAGRA POS — PROGRAMMA UNIFICATO                      ║
-# ║                  Doppio clic per avviare su macOS                       ║
+# ║                🏪 SAGRA POS v2.0 — AVVIO ULTRA-RAPIDO                    ║
+# ║                Doppio clic per avviare su macOS                          ║
 # ╚══════════════════════════════════════════════════════════════════════════╝
 
 cd "$(dirname "$0")"
@@ -32,94 +32,77 @@ log_step()  { echo ""; echo "─────────────────
 
 clear 2>/dev/null || true
 echo "╔══════════════════════════════════════════════════════════════════╗"
-echo "║                  🏪 SAGRA POS — AVVIO SISTEMA                   ║"
-echo "║               Sistema POS per Sagre ed Eventi                   ║"
+echo "║                🏪 SAGRA POS v2.0 — AVVIO SISTEMA                 ║"
+echo "║           Sistema Cassa Touch per Pro Loco, Sagre ed Enti        ║"
 echo "╚══════════════════════════════════════════════════════════════════╝"
 echo ""
 
-# ── 1. Verifica Node.js ───────────────────────────────────────────────────────
+# ── 0. Rimuovi eventuale quarantena solo dallo script (istantaneo, senza scansionare node_modules) ─
+xattr -d com.apple.quarantine "$0" 2>/dev/null || true
+
+# ── 1. Verifica Node.js (con installazione guidata Homebrew se disponibile) ───
 if ! command -v node &>/dev/null; then
   export PATH="/usr/local/bin:/opt/homebrew/bin:$HOME/.nvm/versions/node/$(ls ~/.nvm/versions/node 2>/dev/null | sort -V | tail -1)/bin:$PATH"
 fi
 if ! command -v node &>/dev/null; then
+  if command -v brew &>/dev/null; then
+    log_step "Installazione automatica Node.js tramite Homebrew..."
+    brew install node || true
+  fi
+fi
+if ! command -v node &>/dev/null; then
   echo "❌ Node.js non trovato sul sistema."
-  osascript -e 'display alert "Node.js non trovato" message "SagraPOS richiede Node.js. Scaricalo gratuitamente da https://nodejs.org e riprova." as critical' 2>/dev/null || true
-  open "https://nodejs.org" 2>/dev/null || true
+  osascript -e 'display alert "Installa Node.js (Gratuito)" message "SagraPOS richiede il motore gratuito Node.js LTS. Si aprirà la pagina ufficiale nodejs.org: clicca sul pulsante verde LTS, installalo e riapri SagraPOS.app." as critical' 2>/dev/null || true
+  open "https://nodejs.org/it" 2>/dev/null || true
   exit 1
 fi
-log_ok "Node.js $(node --version) presente"
+log_ok "Node.js $(node --version) pronto"
 
 # ── 2. Verifica e installazione automatica dipendenze ─────────────────────────
-if [ ! -d "$PROJECT_ROOT/node_modules" ]; then
+if [ ! -d "$PROJECT_ROOT/node_modules/socket.io-client" ]; then
   log_step "Prima installazione: scarico i componenti necessari..."
-  log_info "Questa operazione richiede solo pochi minuti..."
-  npm install || { log_err "Installazione fallita. Controlla la connessione internet."; exit 1; }
+  log_info "Richiede 1-2 minuti solo alla primissima apertura..."
+  npm install --no-audit --no-fund || { log_err "Installazione fallita. Controlla la connessione internet."; exit 1; }
   log_ok "Componenti installati con successo!"
 fi
 
-# Assicura presenza del file .env per il database SQLite
 if [ ! -f "$PROJECT_ROOT/apps/api/.env" ]; then
   echo 'DATABASE_URL="file:./dev.db"' > "$PROJECT_ROOT/apps/api/.env"
 fi
 
-# Generazione Prisma Client se mancante per macOS
-if [ ! -f "$PROJECT_ROOT/node_modules/.prisma/client/libquery_engine-darwin.dylib.node" ]; then
-  log_step "Generazione Database Client Prisma per macOS..."
-  cd "$PROJECT_ROOT/apps/api" && npx prisma generate && cd "$PROJECT_ROOT"
-  log_ok "Database Client generato!"
+# Compila Print Agent solo se mancante o modificato
+if [ ! -f "$PROJECT_ROOT/apps/print-agent/dist/index.js" ] || [ -n "$(find "$PROJECT_ROOT/apps/print-agent/src" -newer "$PROJECT_ROOT/apps/print-agent/dist/index.js" 2>/dev/null)" ]; then
+  log_step "Aggiornamento Print Agent stampante..."
+  (cd "$PROJECT_ROOT/apps/print-agent" && npx tsc)
+  log_ok "Print Agent pronto!"
 fi
 
-# ── 3. Compilazione automatica componenti se non compilati o aggiornati ────────
-if [ ! -d "$PROJECT_ROOT/apps/api/dist" ] || [ "$PROJECT_ROOT/apps/api/src/index.ts" -nt "$PROJECT_ROOT/apps/api/dist/index.js" ]; then
-  log_step "Compilazione API Server..."
-  cd "$PROJECT_ROOT/apps/api" && npx tsc && cd "$PROJECT_ROOT"
-  log_ok "API compilata!"
-fi
-
-if [ ! -d "$PROJECT_ROOT/apps/web/.next" ] || [ "$PROJECT_ROOT/apps/web/src/app/admin/page.tsx" -nt "$PROJECT_ROOT/apps/web/.next" ]; then
-  log_step "Compilazione Interfaccia Web..."
-  cd "$PROJECT_ROOT/apps/web" && npx next build && cd "$PROJECT_ROOT"
-  log_ok "Interfaccia Web compilata!"
-fi
-
-if [ ! -d "$PROJECT_ROOT/apps/print-agent/dist" ] || [ "$PROJECT_ROOT/apps/print-agent/src/index.ts" -nt "$PROJECT_ROOT/apps/print-agent/dist/index.js" ]; then
-  log_step "Compilazione Print Agent stampante..."
-  cd "$PROJECT_ROOT/apps/print-agent" && npx tsc && cd "$PROJECT_ROOT"
-  log_ok "Print Agent compilato!"
-fi
-
-# ── 4. Scelta modalità (Server Principale o Cassa Aggiuntiva) ─────────────────
+# ── 3. Scelta modalità (Server Principale o Cassa Aggiuntiva) ─────────────────
 CURRENT_MODE=""
 CURRENT_SERVER_IP=""
 if [ -f "$CONFIG_FILE" ]; then
-  if grep -q '"isServer": true' "$CONFIG_FILE" 2>/dev/null; then
-    CURRENT_MODE="1"
-  elif grep -q '"isServer": false' "$CONFIG_FILE" 2>/dev/null; then
-    CURRENT_MODE="2"
-    CURRENT_SERVER_IP=$(node -e "try { const c = JSON.parse(require('fs').readFileSync('$CONFIG_FILE','utf8')); console.log(c.serverIp || ''); } catch(e){}" 2>/dev/null || true)
-  fi
+  CURRENT_MODE=$(node -e "try{const c=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(c.isServer?'1':'2')}catch{}" "$CONFIG_FILE" 2>/dev/null || true)
+  CURRENT_SERVER_IP=$(node -e "try{const c=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(c.serverIp||'')}catch{}" "$CONFIG_FILE" 2>/dev/null || true)
 fi
 
 echo ""
 echo "Come vuoi utilizzare questo computer?"
 echo ""
-echo "  [1] CASSA 1 — SERVER PRINCIPALE (Questo computer gestisce database + cassa)"
-echo "  [2] CASSA AGGIUNTIVA / SECONDARIA (Si collega alla Cassa 1 via Wi-Fi o Hotspot)"
+echo "  [1] CASSA 1 — SERVER PRINCIPALE (Gestisce database + cassa principale)"
+echo "  [2] CASSA AGGIUNTIVA / CLIENT   (Si collega alla Cassa 1 via Wi-Fi o Hotspot)"
 echo "  [3] Reset configurazione"
 echo ""
 
 SCELTA=""
 if [ -n "$CURRENT_MODE" ]; then
   if [ "$CURRENT_MODE" = "1" ]; then
-    echo "💡 Modalità salvata: [1] CASSA 1 (SERVER PRINCIPALE)"
+    echo "💡 Ruolo salvato: [1] CASSA 1 (SERVER PRINCIPALE)"
   else
-    echo "💡 Modalità salvata: [2] CASSA AGGIUNTIVA (Server: $CURRENT_SERVER_IP)"
+    echo "💡 Ruolo salvato: [2] CASSA AGGIUNTIVA (Server: $CURRENT_SERVER_IP)"
   fi
-  echo "Premi INVIO per confermare, o digita 1, 2 o 3 [avvio auto in 4 secondi]:"
+  echo "Premi INVIO per confermare, o digita 1, 2 o 3 [avvio automatico in 4 secondi]:"
   read -t 4 -r SCELTA || true
-  if [ -z "$SCELTA" ]; then
-    SCELTA="$CURRENT_MODE"
-  fi
+  [ -z "$SCELTA" ] && SCELTA="$CURRENT_MODE"
 else
   printf "Digita 1 o 2 e premi Invio [default: 1]: "
   read -r SCELTA
@@ -134,87 +117,77 @@ if [ "$SCELTA" = "3" ]; then
   [ -z "$SCELTA" ] && SCELTA="1"
 fi
 
+# Libera sempre la porta 3002 del Print Agent locale prima dell'avvio
+PIDS_3002=$(lsof -ti :3002 2>/dev/null || true)
+[ -n "$PIDS_3002" ] && echo "$PIDS_3002" | xargs kill -9 2>/dev/null || true
+
 # ══════════════════════════════════════════════════════════════════════════════
 # MODALITÀ 1: CASSA 1 (SERVER PRINCIPALE)
 # ══════════════════════════════════════════════════════════════════════════════
 if [ "$SCELTA" = "1" ]; then
-  log_step "Avvio modalità CASSA 1 (SERVER MASTER)"
+  log_step "Preparazione CASSA 1 (SERVER PRINCIPALE)"
 
-  # Rilevamento IP di rete (Wi-Fi, LAN, Hotspot)
-  SERVER_IP=""
-  if command -v ifconfig &>/dev/null; then
-    SERVER_IP=$(ifconfig | grep "inet " | grep -v "127.0.0.1" | grep -v "169.254" | awk '{print $2}' | head -1)
+  if [ ! -f "$PROJECT_ROOT/packages/shared-types/dist/index.d.ts" ] || [ -n "$(find "$PROJECT_ROOT/packages/shared-types/src" -newer "$PROJECT_ROOT/packages/shared-types/dist/index.d.ts" 2>/dev/null)" ]; then
+    (cd "$PROJECT_ROOT/packages/shared-types" && npx tsc)
   fi
-  [ -z "$SERVER_IP" ] && SERVER_IP="127.0.0.1"
 
-  cat > "$CONFIG_FILE" << CONFIGEOF
-{
-  "isServer": true,
-  "serverIp": "$SERVER_IP"
-}
-CONFIGEOF
+  # Compatibile sia con Intel (darwin) che Apple Silicon M1/M2/M3/M4 (darwin-arm64)!
+  if ! ls "$PROJECT_ROOT"/node_modules/.prisma/client/libquery_engine-darwin*.dylib.node &>/dev/null; then
+    log_step "Generazione Database Client Prisma per macOS..."
+    (cd "$PROJECT_ROOT/apps/api" && npx prisma generate)
+    log_ok "Database Client generato!"
+  fi
 
-  # Libera porte 3000 e 3001
+  if [ ! -f "$PROJECT_ROOT/apps/api/dist/index.js" ] || [ -n "$(find "$PROJECT_ROOT/apps/api/src" -newer "$PROJECT_ROOT/apps/api/dist/index.js" 2>/dev/null)" ]; then
+    log_step "Compilazione API Server..."
+    (cd "$PROJECT_ROOT/apps/api" && npx prisma generate && npx tsc)
+    log_ok "API Server compilato!"
+  fi
+
+  if [ ! -f "$PROJECT_ROOT/apps/web/.next/BUILD_ID" ] || [ -n "$(find "$PROJECT_ROOT/apps/web/src" -newer "$PROJECT_ROOT/apps/web/.next/BUILD_ID" 2>/dev/null)" ]; then
+    log_step "Compilazione Interfaccia Touch SagraPOS..."
+    (cd "$PROJECT_ROOT/apps/web" && npx next build)
+    log_ok "Interfaccia Web pronta!"
+  fi
+
+  # Rilevamento IP reale (ignora interfacce virtuali)
+  SERVER_IP=$(node -e "const os=require('os'),p=[],s=[];for(const[n,a]of Object.entries(os.networkInterfaces())){const v=/vbox|virtualbox|vmware|utun|bridge|awdl|llw|docker/i.test(n);for(const x of a||[]){if(x.family==='IPv4'&&!x.internal&&!x.address.startsWith('169.254.')){(v?s:p).push(x.address)}}}console.log(p[0]||s[0]||'127.0.0.1')" 2>/dev/null || echo "127.0.0.1")
+
+  node -e "require('fs').writeFileSync(process.argv[1],JSON.stringify({isServer:true,serverIp:process.argv[2]},null,2))" "$CONFIG_FILE" "$SERVER_IP"
+
   for PORT in 3001 3000; do
     PIDS_ON_PORT=$(lsof -ti :"$PORT" 2>/dev/null || true)
     if [ -n "$PIDS_ON_PORT" ]; then
       echo "$PIDS_ON_PORT" | xargs kill -9 2>/dev/null || true
-      sleep 1
+      sleep 0.5
     fi
   done
 
-  # Database SQLite (Prisma)
-  cd "$PROJECT_ROOT/apps/api"
-  npx prisma db push --accept-data-loss 2>/dev/null || true
-  npx prisma generate 2>/dev/null || true
-  cd "$PROJECT_ROOT"
-
-  # Configura Print Agent locale (preserva stationId se già impostata)
-  EXISTING_STATION=""
-  if [ -f "$PROJECT_ROOT/apps/print-agent/config.json" ]; then
-    EXISTING_STATION=$(node -e "try { const c = JSON.parse(require('fs').readFileSync('$PROJECT_ROOT/apps/print-agent/config.json','utf8')); console.log(c.STATION_ID || ''); } catch(e){}" 2>/dev/null || true)
+  if [ ! -f "$PROJECT_ROOT/apps/api/prisma/dev.db" ] || [ "$PROJECT_ROOT/apps/api/prisma/schema.prisma" -nt "$PROJECT_ROOT/apps/api/prisma/dev.db" ]; then
+    (cd "$PROJECT_ROOT/apps/api" && npx prisma db push >/dev/null 2>&1 || true)
   fi
 
-  cat > "$PROJECT_ROOT/apps/print-agent/config.json" << PAEOF
-{
-  "SERVER_URL": "http://127.0.0.1:3001",
-  "STATION_ID": "$EXISTING_STATION",
-  "AGENT_ID": "agent-server-local",
-  "printers": []
-}
-PAEOF
+  # Aggiorna config.json preservando printers e STATION_ID
+  node -e "const fs=require('fs'),p=process.argv[1];let c={printers:[]};try{c=JSON.parse(fs.readFileSync(p,'utf8'))}catch{}c.SERVER_URL='http://127.0.0.1:3001';c.AGENT_ID=c.AGENT_ID||'agent-server-local';if(!Array.isArray(c.printers))c.printers=[];fs.writeFileSync(p,JSON.stringify(c,null,2))" "$PROJECT_ROOT/apps/print-agent/config.json"
 
-  # Avvia API Server su 0.0.0.0
-  log_step "Avvio API server (porta 3001)..."
-  cd "$PROJECT_ROOT/apps/api"
-  PORT=3001 HOST=0.0.0.0 NODE_ENV=production node dist/index.js &
+  log_step "Avvio servizi Cassa 1 (API + Web Touch + Spooler Stampa)..."
+  (cd "$PROJECT_ROOT/apps/api" && PORT=3001 HOST=0.0.0.0 NODE_ENV=production node dist/index.js) &
   API_PID=$!
-  cd "$PROJECT_ROOT"
 
-  # Attendi API
   for i in $(seq 1 30); do
-    if curl -sf "http://127.0.0.1:3001/api/settings" >/dev/null 2>&1; then break; fi
-    sleep 1
+    if curl -sf "http://127.0.0.1:3001/health" >/dev/null 2>&1; then break; fi
+    sleep 0.4
   done
 
-  # Avvia Web App su 0.0.0.0 (fondamentale per hotspot e altre casse!)
-  log_step "Avvio Interfaccia Web (porta 3000)..."
-  cd "$PROJECT_ROOT/apps/web"
-  npx next start -p 3000 -H 0.0.0.0 &
+  (cd "$PROJECT_ROOT/apps/web" && npx next start -p 3000 -H 0.0.0.0) &
   WEB_PID=$!
-  cd "$PROJECT_ROOT"
 
-  # Avvia Print Agent
-  log_step "Avvio Print Agent stampante..."
-  cd "$PROJECT_ROOT/apps/print-agent"
-  node dist/index.js &
+  (cd "$PROJECT_ROOT/apps/print-agent" && node dist/index.js) &
   AGENT_PID=$!
-  cd "$PROJECT_ROOT"
 
-  # Attendi Web
-  for i in $(seq 1 30); do
+  for i in $(seq 1 35); do
     if curl -sf "http://127.0.0.1:3000" >/dev/null 2>&1; then break; fi
-    sleep 1
+    sleep 0.4
   done
 
   LOCAL_HOST=$(scutil --get LocalHostName 2>/dev/null || hostname 2>/dev/null || echo "mac")
@@ -226,39 +199,30 @@ PAEOF
   printf "║  🖥️  SU QUESTO COMPUTER : %-39s║\n" "http://localhost:3000"
   echo "╠══════════════════════════════════════════════════════════════════╣"
   echo "║  📱  DA IPAD / TABLET / ALTRI COMPUTER (Stesso Wi-Fi/Hotspot):  ║"
-  printf "║  👉 Cucina (KDS) : %-45s║\n" "http://$SERVER_IP:3000/kds"
-  printf "║  👉 Admin        : %-45s║\n" "http://$SERVER_IP:3000/admin"
-  printf "║  👉 Cassa mobile : %-45s║\n" "http://$SERVER_IP:3000"
-  echo "║                                                                  ║"
-  printf "║  🍏 Da iPad/iPhone puoi anche digitare:                          ║\n"
-  printf "║     👉 %-54s║\n" "http://$LOCAL_HOST.local:3000/kds"
-  echo "║                                                                  ║"
-  echo "║  ⚠️  ATTENZIONE: Sull'iPad NON scrivere 'localhost'!             ║"
-  echo "║     Usa uno degli indirizzi sopra indicati.                      ║"
+  printf "║  👉 Cassa / Tablet : %-43s║\n" "http://$SERVER_IP:3000"
+  printf "║  👉 Cucina (KDS)   : %-43s║\n" "http://$SERVER_IP:3000/kds"
+  printf "║  👉 Admin          : %-43s║\n" "http://$SERVER_IP:3000/admin"
+  printf "║  🍏 Oppure Bonjour : %-43s║\n" "http://$LOCAL_HOST.local:3000"
   echo "║                                                                  ║"
   echo "║  ⚠️  NON CHIUDERE QUESTA FINESTRA DURANTE IL SERVIZIO            ║"
   echo "╚══════════════════════════════════════════════════════════════════╝"
   echo ""
 
-  # Apri browser
   open "http://localhost:3000" 2>/dev/null || true
-
   wait "$API_PID"
 
 # ══════════════════════════════════════════════════════════════════════════════
-# MODALITÀ 2: CASSA AGGIUNTIVA / SECONDARIA
+# MODALITÀ 2: CASSA AGGIUNTIVA / SECONDARIA (ZERO COMPILAZIONE WEB!)
 # ══════════════════════════════════════════════════════════════════════════════
 else
   log_step "Avvio modalità CASSA AGGIUNTIVA (CLIENT)"
 
   SERVER_IP="$CURRENT_SERVER_IP"
-
-  if [ -z "$SERVER_IP" ]; then
-    # Chiedi IP del server con popup grafico macOS
+  if [ -z "$SERVER_IP" ] || [ "$SERVER_IP" = "127.0.0.1" ]; then
     SERVER_IP=$(osascript << 'APPLESCRIPT' 2>/dev/null || true
 set defaultIP to "192.168."
 try
-  set result to display dialog "Inserisci l'indirizzo IP del computer SERVER MASTER (Cassa 1):" & return & return & "(Lo trovi scritto nella finestra nera della Cassa 1, es. 192.168.1.50 oppure 192.168.43.10)" default answer defaultIP with title "SagraPOS — Cassa Aggiuntiva" buttons {"Annulla", "Connetti"} default button "Connetti"
+  set result to display dialog "Inserisci l'indirizzo IP mostrato sulla Cassa 1 (Server):" & return & return & "(Es. 192.168.1.50 oppure 192.168.43.150 su Hotspot)" default answer defaultIP with title "SagraPOS — Cassa Aggiuntiva" buttons {"Annulla", "Connetti"} default button "Connetti"
   if button returned of result is "Connetti" then
     return text returned of result
   end if
@@ -270,7 +234,7 @@ APPLESCRIPT
   fi
 
   if [ -z "$SERVER_IP" ]; then
-    printf "Inserisci l'IP del Server Cassa 1 (es. 192.168.1.100): "
+    printf "Inserisci l'IP del Server Cassa 1 (es. 192.168.43.150): "
     read -r SERVER_IP
   fi
 
@@ -279,51 +243,24 @@ APPLESCRIPT
     exit 1
   fi
 
-  # Pulisci eventuale http:// o :3000 inserito dall'utente per errore
-  SERVER_IP=$(echo "$SERVER_IP" | sed -e 's|http://||g' -e 's|https://||g' -e 's|:3000||g' -e 's|:3001||g' -e 's|/.*||g')
+  SERVER_IP=$(echo "$SERVER_IP" | sed -e 's|http://||g' -e 's|https://||g' -e 's|:3000||g' -e 's|:3001||g' -e 's|/.*||g' -e 's| ||g')
 
-  cat > "$CONFIG_FILE" << CONFIGEOF
-{
-  "isServer": false,
-  "serverIp": "$SERVER_IP"
-}
-CONFIGEOF
+  node -e "require('fs').writeFileSync(process.argv[1],JSON.stringify({isServer:false,serverIp:process.argv[2]},null,2))" "$CONFIG_FILE" "$SERVER_IP"
+  node -e "const fs=require('fs'),p=process.argv[1],ip=process.argv[2],h=process.argv[3];let c={printers:[]};try{c=JSON.parse(fs.readFileSync(p,'utf8'))}catch{}c.SERVER_URL='http://'+ip+':3001';c.AGENT_ID=c.AGENT_ID||('agent-client-'+h);if(!Array.isArray(c.printers))c.printers=[];fs.writeFileSync(p,JSON.stringify(c,null,2))" "$PROJECT_ROOT/apps/print-agent/config.json" "$SERVER_IP" "$(hostname)"
 
-  # Configura Print Agent per la cassa aggiuntiva (preserva stationId se già impostata)
-  EXISTING_STATION=""
-  if [ -f "$PROJECT_ROOT/apps/print-agent/config.json" ]; then
-    EXISTING_STATION=$(node -e "try { const c = JSON.parse(require('fs').readFileSync('$PROJECT_ROOT/apps/print-agent/config.json','utf8')); console.log(c.STATION_ID || ''); } catch(e){}" 2>/dev/null || true)
-  fi
-
-  cat > "$PROJECT_ROOT/apps/print-agent/config.json" << PAEOF
-{
-  "SERVER_URL": "http://$SERVER_IP:3001",
-  "STATION_ID": "$EXISTING_STATION",
-  "AGENT_ID": "agent-client-$(hostname)",
-  "printers": []
-}
-PAEOF
-
-  # Avvia Print Agent locale
   log_step "Avvio Print Agent per stampanti locali..."
-  cd "$PROJECT_ROOT/apps/print-agent"
-  node dist/index.js &
+  (cd "$PROJECT_ROOT/apps/print-agent" && node dist/index.js) &
   AGENT_PID=$!
-  cd "$PROJECT_ROOT"
 
   echo ""
   echo "╔══════════════════════════════════════════════════════════════════╗"
-  echo "║            ✅  CASSA AGGIUNTIVA CONNESSA AL SERVER!              ║"
+  echo "║            ✅  CASSA AGGIUNTIVA CONNESSA A CASSA 1!              ║"
   echo "╠══════════════════════════════════════════════════════════════════╣"
   printf "║  📡 Server collegato : %-41s║\n" "http://$SERVER_IP:3000"
-  echo "║                                                                  ║"
-  echo "║  Il browser si sta aprendo sulla schermata di vendita.          ║"
   echo "║  ⚠️  NON CHIUDERE QUESTA FINESTRA DURANTE IL SERVIZIO            ║"
   echo "╚══════════════════════════════════════════════════════════════════╝"
   echo ""
 
-  # Apri browser puntato al server
   open "http://$SERVER_IP:3000" 2>/dev/null || true
-
   wait "$AGENT_PID"
 fi

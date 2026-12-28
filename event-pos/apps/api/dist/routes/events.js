@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = default_1;
 const prisma_1 = __importDefault(require("../lib/prisma"));
+const printCache_1 = require("../lib/printCache");
 async function default_1(fastify) {
     // ── GET /events ───────────────────────────────────────────────────────────
     fastify.get('/events', async () => {
@@ -85,6 +86,7 @@ async function default_1(fastify) {
             await prisma_1.default.printJob.deleteMany({ where: { stationId: id } });
             await prisma_1.default.printerConfig.deleteMany({ where: { stationId: id } });
             await prisma_1.default.station.delete({ where: { id } });
+            (0, printCache_1.invalidatePrintersCache)();
             return { ok: true };
         }
         catch (e) {
@@ -114,6 +116,7 @@ async function default_1(fastify) {
                 networkPort: networkPort ? parseInt(String(networkPort)) : 9100,
             },
         });
+        (0, printCache_1.invalidatePrintersCache)();
         return reply.code(201).send(printer);
     });
     // ── PUT /stations/printers/:printerId ─────────────────────────────────────
@@ -132,6 +135,7 @@ async function default_1(fastify) {
                 networkPort: data.networkPort ? parseInt(String(data.networkPort)) : 9100,
             },
         });
+        (0, printCache_1.invalidatePrintersCache)();
         return printer;
     });
     // ── DELETE /stations/printers/:printerId ──────────────────────────────────
@@ -139,6 +143,7 @@ async function default_1(fastify) {
         const { printerId } = request.params;
         try {
             await prisma_1.default.printerConfig.delete({ where: { id: printerId } });
+            (0, printCache_1.invalidatePrintersCache)();
             return { ok: true };
         }
         catch (e) {

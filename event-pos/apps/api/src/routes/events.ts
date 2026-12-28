@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import prisma from '../lib/prisma';
+import { invalidatePrintersCache } from '../lib/printCache';
 
 export default async function (fastify: FastifyInstance) {
 
@@ -90,6 +91,7 @@ export default async function (fastify: FastifyInstance) {
       await prisma.printJob.deleteMany({ where: { stationId: id } });
       await prisma.printerConfig.deleteMany({ where: { stationId: id } });
       await prisma.station.delete({ where: { id } });
+      invalidatePrintersCache();
       return { ok: true };
     } catch (e: any) {
       return reply.code(400).send({ error: e?.message || 'Impossibile eliminare la stazione' });
@@ -121,6 +123,7 @@ export default async function (fastify: FastifyInstance) {
         networkPort: networkPort ? parseInt(String(networkPort)) : 9100,
       },
     });
+    invalidatePrintersCache();
     return reply.code(201).send(printer);
   });
 
@@ -141,6 +144,7 @@ export default async function (fastify: FastifyInstance) {
         networkPort: data.networkPort ? parseInt(String(data.networkPort)) : 9100,
       },
     });
+    invalidatePrintersCache();
     return printer;
   });
 
@@ -149,6 +153,7 @@ export default async function (fastify: FastifyInstance) {
     const { printerId } = request.params;
     try {
       await prisma.printerConfig.delete({ where: { id: printerId } });
+      invalidatePrintersCache();
       return { ok: true };
     } catch (e: any) {
       return reply.code(400).send({ error: e?.message || 'Impossibile eliminare la stampante' });

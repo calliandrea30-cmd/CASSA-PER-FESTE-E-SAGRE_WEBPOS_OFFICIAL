@@ -6,8 +6,12 @@ import { Toaster } from "@/components/ui/toaster";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "SagraPOS Pro",
-  description: "Production-ready POS for events",
+  title: "SagraPOS — Cassa Touch per Sagre, Pro Loco ed Eventi",
+  description: "Sistema cassa POS touch 100% offline con stampa termica ESC/POS istantanea e KDS cucina.",
+  icons: {
+    icon: "/icon.png",
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({
@@ -17,9 +21,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it">
-      <head>
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-      </head>
       <body className={inter.className}>
         {children}
         <Toaster />

@@ -1,5 +1,7 @@
 import { FastifyInstance } from 'fastify';
+import crypto from 'crypto';
 import prisma from '../lib/prisma';
+import { getCachedSettings, getCachedPrintersForEvent } from '../lib/printCache';
 
 export default async function (fastify: FastifyInstance) {
 
@@ -52,10 +54,8 @@ export default async function (fastify: FastifyInstance) {
     });
     if (!order) return reply.code(404).send({ error: 'Order not found' });
 
-    const settings = await prisma.setting.findUnique({ where: { id: 'default' } });
-    const printerConfigs = await prisma.printerConfig.findMany({
-      where: { station: { eventId: order.eventId } },
-    });
+    const settings = await getCachedSettings();
+    const printerConfigs = await getCachedPrintersForEvent(order.eventId);
     const printJob = await prisma.printJob.create({
       data: {
         orderId: order.id,
@@ -99,10 +99,8 @@ export default async function (fastify: FastifyInstance) {
     });
     if (!order) return reply.code(404).send({ error: 'Order not found' });
 
-    const settings = await prisma.setting.findUnique({ where: { id: 'default' } });
-    const printerConfigs = await prisma.printerConfig.findMany({
-      where: { station: { eventId: order.eventId } },
-    });
+    const settings = await getCachedSettings();
+    const printerConfigs = await getCachedPrintersForEvent(order.eventId);
     const printJob = await prisma.printJob.create({
       data: {
         orderId: order.id,
@@ -150,10 +148,8 @@ export default async function (fastify: FastifyInstance) {
       },
     });
 
-    const settings = await prisma.setting.findUnique({ where: { id: 'default' } });
-    const printerConfigs = await prisma.printerConfig.findMany({
-      where: { station: { eventId: order.eventId } },
-    });
+    const settings = await getCachedSettings();
+    const printerConfigs = await getCachedPrintersForEvent(order.eventId);
 
     // Stampa storno solo se l'ordine era già completato (non sospeso)
     if (existing.status !== 'SUSPENDED') {
@@ -176,6 +172,42 @@ export default async function (fastify: FastifyInstance) {
 
     fastify.io.to(`event:${order.eventId}`).emit('order-stornato', order);
     return order;
+  });
+
+  // ── POST /orders/:id/ready (Segna ordine PRONTO in Cucina KDS senza stornare!) ──
+  fastify.post('/orders/:id/ready', async (request: any, reply) => {
+    const { id } = request.params;
+    const existing = await prisma.order.findUnique({ where: { id } });
+    if (!existing) return reply.code(404).send({ error: 'Order not found' });
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: { status: 'COMPLETED' },
+      include: {
+        items: {
+          include: {
+            product: { include: { category: true } },
+          },
+        },
+      },
+    });
+
+    fastify.io.to(`event:${updated.eventId}`).emit('order-completed', updated);
+    return updated;
+  });
+
+  // ── POST /orders/ready-all (Svuota velocemente la coda KDS senza stornare gli incassi) ──
+  fastify.post('/orders/ready-all', async (request: any, reply) => {
+    const { eventId } = (request.body || {}) as { eventId?: string };
+    if (!eventId) return reply.code(400).send({ error: 'eventId required' });
+
+    const result = await prisma.order.updateMany({
+      where: { eventId, status: 'PENDING' },
+      data: { status: 'COMPLETED' },
+    });
+
+    fastify.io.to(`event:${eventId}`).emit('kds-cleared', { eventId, count: result.count });
+    return { ok: true, count: result.count };
   });
 
   // ── POST /orders ──────────────────────────────────────────────────────────
@@ -213,11 +245,12 @@ export default async function (fastify: FastifyInstance) {
         });
         const orderNumber = (lastOrder?.orderNumber ?? 0) + 1;
 
-        const totalAmount = Math.max(
+        const parsedDiscount = Math.round((Number(discount) || 0) * 100) / 100;
+        const grossCalculated = items.reduce(
+          (sum: number, item: any) => sum + (Math.round((Number(item.price) || 0) * 100) / 100) * item.quantity,
           0,
-          items.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0) -
-            Number(discount),
         );
+        const totalAmount = Math.max(0, Math.round((grossCalculated - parsedDiscount) * 100) / 100);
 
         // Crea ordine
         const newOrder = await tx.order.create({
@@ -230,7 +263,7 @@ export default async function (fastify: FastifyInstance) {
             paymentType: status === 'SUSPENDED' ? null : paymentType,
             sessionId: activeSession.id,
             totalAmount,
-            discount: Number(discount),
+            discount: parsedDiscount,
             orderNumber,
             items: {
               create: items.map((item: any) => ({
@@ -239,7 +272,7 @@ export default async function (fastify: FastifyInstance) {
                 variantName: item.variantName || null,
                 note: item.note || null,
                 quantity: item.quantity,
-                priceAtTime: item.price,
+                priceAtTime: Math.round((Number(item.price) || 0) * 100) / 100,
               })),
             },
           },
@@ -275,55 +308,80 @@ export default async function (fastify: FastifyInstance) {
         return newOrder;
       });
 
-      // ── Notifiche real-time ───────────────────────────────────────────────
-      fastify.io.to(`event:${eventId}`).emit('new-order', order);
+      // ── Stampa ultra-rapida e notifiche real-time ─────────────────────────
+      if (status === 'SUSPENDED') {
+        fastify.io.to(`event:${eventId}`).emit('suspended-order-updated', order);
+      } else {
+        const [settings, printerConfigs] = await Promise.all([
+          getCachedSettings(),
+          getCachedPrintersForEvent(eventId),
+        ]);
+        const payloadStr = JSON.stringify({ ...order, settings, printerConfigs });
+        const cashierJobId = crypto.randomUUID();
+        const cashierJob = {
+          id: cashierJobId,
+          orderId: order.id,
+          stationId,
+          printerId: 'CASHIER',
+          status: 'QUEUED',
+          payload: payloadStr,
+        };
 
-      // Stampa scontrino e comande solo per ordini non sospesi
-      if (status !== 'SUSPENDED') {
-        const settings = await prisma.setting.findUnique({ where: { id: 'default' } });
-        const printerConfigs = await prisma.printerConfig.findMany({
-          where: { station: { eventId } },
-        });
-        const payload = { ...order, settings, printerConfigs };
-
-
-        // Scontrino cliente e comande articoli → stampante della cassa emittente
-        const cashierJob = await prisma.printJob.create({
-          data: {
-            orderId: order.id,
-            stationId,
-            printerId: 'CASHIER',
-            payload: JSON.stringify(payload),
-          },
-        });
-
-        // ── Routing stampa scontrino (CASHIER) ────────────────────────────
-        // Invio alla stanza specifica del print-agent della stazione, con fallback a broadcast
+        // 1. Emetti SUBITO il job di stampa al print-agent prima di qualsiasi altra operazione
         const rooms = fastify.io.sockets.adapter.rooms;
         if (stationId && rooms.has(`print-agent:${stationId}`)) {
           fastify.io.to(`print-agent:${stationId}`).emit('print-job', cashierJob);
         } else if (rooms.has('print-agents')) {
           fastify.io.to('print-agents').emit('print-job', cashierJob);
         } else {
-          // Nessun print-agent connesso: broadcast globale come ultimo fallback
           fastify.io.emit('print-job', cashierJob);
         }
 
-        // ── Stampa remota nei singoli distretti (Cucina, Bar, ecc.) ───────
-        // Inviata SOLO se abilitata nelle impostazioni di stampa!
+        let kitchenJobId: string | null = null;
         if (settings?.printToDepartments) {
-          const kitchenJob = await prisma.printJob.create({
+          kitchenJobId = crypto.randomUUID();
+          const kitchenJob = {
+            id: kitchenJobId,
+            orderId: order.id,
+            stationId,
+            printerId: 'KITCHEN',
+            status: 'QUEUED',
+            payload: payloadStr,
+          };
+          if (rooms.has('print-agents')) {
+            fastify.io.to('print-agents').emit('print-job', kitchenJob);
+          } else {
+            fastify.io.emit('print-job', kitchenJob);
+          }
+        }
+
+        // 2. Notifica client POS e KDS
+        fastify.io.to(`event:${eventId}`).emit('new-order', order);
+
+        // 3. Salva i PrintJob su SQLite in background (zero attesa per il cassiere!)
+        setImmediate(() => {
+          prisma.printJob.create({
             data: {
+              id: cashierJobId,
               orderId: order.id,
               stationId,
-              printerId: 'KITCHEN',
-              payload: JSON.stringify(payload),
+              printerId: 'CASHIER',
+              payload: payloadStr,
             },
-          });
+          }).catch((err) => fastify.log.warn(`[PrintJob Persist] ${err?.message}`));
 
-          fastify.io.to('print-agents').emit('print-job', kitchenJob);
-          fastify.io.emit('print-job', kitchenJob);
-        }
+          if (kitchenJobId) {
+            prisma.printJob.create({
+              data: {
+                id: kitchenJobId,
+                orderId: order.id,
+                stationId,
+                printerId: 'KITCHEN',
+                payload: payloadStr,
+              },
+            }).catch((err) => fastify.log.warn(`[PrintJob Kitchen Persist] ${err?.message}`));
+          }
+        });
       }
 
       return reply.code(201).send(order);
@@ -335,10 +393,15 @@ export default async function (fastify: FastifyInstance) {
 
   // ── GET /orders ───────────────────────────────────────────────────────────
   fastify.get('/orders', async (request, reply) => {
-    const { eventId, date } = request.query as { eventId: string; date?: string };
+    const { eventId, date, status } = request.query as { eventId: string; date?: string; status?: string };
     if (!eventId) return reply.code(400).send({ error: 'eventId required' });
 
     const where: any = { eventId };
+    if (status) {
+      where.status = status;
+    } else {
+      where.status = { not: 'SUSPENDED' };
+    }
     if (date) {
       const start = new Date(date);
       start.setHours(0, 0, 0, 0);

@@ -11,51 +11,59 @@ interface UseSocketOptions {
   stationId?: string | null;
 }
 
-/**
- * Hook per la connessione Socket.IO.
- * - Gestisce riconnessione automatica
- * - Espone lo stato della connessione (connecting / connected / disconnected / error)
- * - Si unisce alla stanza evento al connect (e al cambio eventId)
- */
 export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
   const socketRef = useRef<Socket | null>(null);
+  const eventIdRef = useRef<string | null | undefined>(eventId);
+  const stationIdRef = useRef<string | null | undefined>(stationId);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
+
+  useEffect(() => {
+    eventIdRef.current = eventId;
+  }, [eventId]);
+
+  useEffect(() => {
+    stationIdRef.current = stationId;
+  }, [stationId]);
 
   useEffect(() => {
     const socket = io(getApiBase(), {
       reconnection: true,
-      reconnectionDelay: 2000,
-      reconnectionDelayMax: 10000,
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 8000,
       reconnectionAttempts: Infinity,
-      timeout: 10000,
+      timeout: 8000,
     });
 
     socketRef.current = socket;
 
+    const joinRooms = () => {
+      if (eventIdRef.current) {
+        socket.emit('join-event', eventIdRef.current);
+      }
+      if (stationIdRef.current && eventIdRef.current) {
+        socket.emit('station-online', {
+          stationId: stationIdRef.current,
+          eventId: eventIdRef.current,
+        });
+      }
+    };
+
     socket.on('connect', () => {
       setStatus('connected');
-      // Unisciti alla stanza dell'evento per ricevere solo gli aggiornamenti pertinenti
-      if (eventId) {
-        socket.emit('join-event', eventId);
-      }
+      joinRooms();
     });
 
-    socket.on('disconnect', (reason) => {
+    socket.on('disconnect', () => {
       setStatus('disconnected');
-      console.warn('[Socket] Disconnesso:', reason);
     });
 
-    socket.on('connect_error', (err) => {
+    socket.on('connect_error', () => {
       setStatus('error');
-      console.warn('[Socket] Errore connessione:', err.message);
     });
 
     socket.on('reconnect', () => {
       setStatus('connected');
-      // Rientra nella stanza dopo la riconnessione
-      if (eventId) {
-        socket.emit('join-event', eventId);
-      }
+      joinRooms();
     });
 
     socket.on('reconnect_attempt', () => {
@@ -66,10 +74,8 @@ export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
       socket.disconnect();
       socketRef.current = null;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // creato una sola volta
+  }, []);
 
-  // Rientra nella stanza evento quando eventId cambia
   useEffect(() => {
     if (eventId && socketRef.current?.connected) {
       socketRef.current.emit('join-event', eventId);
@@ -78,7 +84,9 @@ export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
 
   const on = useCallback((event: string, handler: (...args: any[]) => void) => {
     socketRef.current?.on(event, handler);
-    return () => { socketRef.current?.off(event, handler); };
+    return () => {
+      socketRef.current?.off(event, handler);
+    };
   }, []);
 
   const emit = useCallback((event: string, ...args: any[]) => {
@@ -88,23 +96,33 @@ export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
   return { socket: socketRef, status, on, emit };
 }
 
-/**
- * Componente indicatore visivo dello stato di connessione.
- */
-export function ConnectionBadge({ status }: { status: ConnectionStatus }) {
-  const config: Record<ConnectionStatus, { color: string; label: string }> = {
-    connected:    { color: 'bg-success', label: 'Online' },
-    connecting:   { color: 'bg-yellow-400 animate-pulse', label: 'Connessione...' },
-    disconnected: { color: 'bg-error', label: 'Offline' },
-    error:        { color: 'bg-error animate-pulse', label: 'Errore rete' },
+export function ConnectionBadge({
+  status,
+  dark = true,
+}: {
+  status: ConnectionStatus;
+  dark?: boolean;
+}) {
+  const config: Record<ConnectionStatus, { dot: string; label: string }> = {
+    connected:    { dot: 'bg-[#A6E22E] shadow-[0_0_8px_rgba(166,226,46,0.75)]', label: 'Online' },
+    connecting:   { dot: 'bg-amber-400 animate-pulse', label: 'Sync...' },
+    disconnected: { dot: 'bg-rose-500', label: 'Offline' },
+    error:        { dot: 'bg-rose-500 animate-pulse', label: 'Rete assente' },
   };
 
-  const { color, label } = config[status];
+  const { dot, label } = config[status];
 
   return (
-    <div className="flex items-center gap-1.5" title={`Stato server: ${label}`}>
-      <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
-      <span className="text-xs font-bold text-neutral hidden sm:inline">{label}</span>
+    <div
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+        dark
+          ? 'bg-white/[0.07] text-white/85 border border-white/10'
+          : 'bg-black/[0.05] text-slate-700 border border-black/[0.07]'
+      }`}
+      title={`Stato server: ${label}`}
+    >
+      <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+      <span className="hidden sm:inline">{label}</span>
     </div>
   );
 }

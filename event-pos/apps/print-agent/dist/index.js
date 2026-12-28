@@ -87,18 +87,23 @@ catch (e) {
     console.warn('[Config] Errore lettura config.json:', e);
 }
 console.log(`[Boot] Print Agent (${config.AGENT_ID}) avviato. Server: ${config.SERVER_URL}`);
-// Pre-risoluzione e cache della stampante all'avvio per azzerare la latenza di stampa
+// Pre-risoluzione e cache della stampante + avvio daemon nativo Windows all'avvio per azzerare la latenza (<5ms)
 setTimeout(() => {
     try {
         const def = getCachedDefaultPrinter();
         console.log(`[Boot] Stampante di sistema pronta in memoria: "${def || 'default'}"`);
     }
     catch { }
-    // Pre-risolve il path di raw-print.exe una sola volta (evita fs.existsSync ad ogni stampa)
     if (process.platform === 'win32') {
-        getRawExePath();
+        const exe = getRawExePath();
+        if (exe)
+            startNativePrintDaemon();
     }
-}, 300);
+    // Aggiorna la cache stampanti in background ogni 25s senza mai bloccare il thread durante gli scontrini
+    setInterval(() => {
+        refreshPrinterCacheAsync();
+    }, 25000);
+}, 150);
 // ─── Health-check HTTP locale (porta 3002) ─────────────────────────────────────
 // Consente al launcher Electron di verificare che l'agent sia attivo
 // Usa una variabile che verrà impostata dopo la dichiarazione del socket
@@ -125,6 +130,11 @@ const healthServer = http_1.default.createServer((req, res) => {
             stationId: config.STATION_ID || null,
             serverUrl: config.SERVER_URL,
             connected: socketRef?.connected ?? false,
+            platform: process.platform,
+            resolvedPrinter: cachedDefaultPrinter || null,
+            availablePrinters: cachedPrinters || [],
+            rawExeReady: process.platform === 'win32' ? Boolean(cachedRawExePath) : null,
+            daemonReady: process.platform === 'win32' ? isDaemonReady : null,
         }));
     }
     else if (req.url === '/set-station' && req.method === 'POST') {
@@ -247,8 +257,10 @@ class NetworkPrinterAdapter {
     }
     open(callback) {
         this.client = new net_1.default.Socket();
+        this.client.setNoDelay(true);
         this.client.connect(this.port, this.host, () => {
-            console.log(`[Net Printer] Connesso a ${this.host}:${this.port}`);
+            this.client?.setNoDelay(true);
+            console.log(`[Net Printer] Connesso a ${this.host}:${this.port} (TCP_NODELAY)`);
             callback(null);
         });
         this.client.on('error', (err) => {
@@ -322,8 +334,57 @@ let lastCachePrintersTime = 0;
 let cachedDefaultPrinter = null;
 let lastCacheDefTime = 0;
 const CACHE_TTL_MS = 120000;
-// ─── Cache path di raw-print.exe (risolto una sola volta all'avvio) ─────────────
-let cachedRawExePath = undefined; // undefined = non ancora cercato
+// ─── Cache path + Auto-Compilazione + Daemon Persistente di raw-print.exe (Windows <5ms) ───
+let cachedRawExePath = undefined;
+function tryCompileRawExe() {
+    if (process.platform !== 'win32')
+        return null;
+    const scriptCandidates = [
+        path_1.default.join(__dirname, '../scripts/RawPrint.cs'),
+        path_1.default.join(process.cwd(), 'apps/print-agent/scripts/RawPrint.cs'),
+        path_1.default.join(process.cwd(), 'scripts/RawPrint.cs'),
+        path_1.default.join(path_1.default.dirname(process.execPath), 'scripts/RawPrint.cs'),
+    ];
+    const csPath = scriptCandidates.find(p => { try {
+        return fs_1.default.existsSync(p);
+    }
+    catch {
+        return false;
+    } });
+    if (!csPath)
+        return null;
+    const winDir = process.env.SystemRoot || 'C:\\Windows';
+    const cscCandidates = [
+        path_1.default.join(winDir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+        path_1.default.join(winDir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+    ];
+    const cscPath = cscCandidates.find(p => { try {
+        return fs_1.default.existsSync(p);
+    }
+    catch {
+        return false;
+    } });
+    if (!cscPath)
+        return null;
+    const outDir = path_1.default.join(path_1.default.dirname(csPath), '../bin');
+    const outExe = path_1.default.join(outDir, 'raw-print.exe');
+    try {
+        fs_1.default.mkdirSync(outDir, { recursive: true });
+        console.log(`[Boot] Compilazione automatica motore di stampa nativo Windows (raw-print.exe)...`);
+        (0, child_process_1.execSync)(`"${cscPath}" /nologo /optimize+ /target:exe /out:"${outExe}" "${csPath}"`, {
+            timeout: 12000,
+            windowsHide: true,
+        });
+        if (fs_1.default.existsSync(outExe)) {
+            console.log(`[Boot] ✅ raw-print.exe compilato con successo: ${outExe}`);
+            return outExe;
+        }
+    }
+    catch (err) {
+        console.warn(`[Boot] Impossibile compilare raw-print.exe automaticamente: ${err.message}`);
+    }
+    return null;
+}
 function getRawExePath() {
     if (cachedRawExePath !== undefined)
         return cachedRawExePath;
@@ -332,32 +393,154 @@ function getRawExePath() {
         path_1.default.join(__dirname, 'bin/raw-print.exe'),
         path_1.default.join(process.cwd(), 'apps/print-agent/bin/raw-print.exe'),
         path_1.default.join(process.cwd(), 'bin/raw-print.exe'),
-        // Quando gira come .exe pkg: accanto all'eseguibile principale
         path_1.default.join(path_1.default.dirname(process.execPath), 'bin/raw-print.exe'),
         path_1.default.join(path_1.default.dirname(process.execPath), 'raw-print.exe'),
     ];
-    cachedRawExePath = candidates.find(p => { try {
+    let found = candidates.find(p => { try {
         return fs_1.default.existsSync(p);
     }
     catch {
         return false;
     } }) || null;
-    if (cachedRawExePath) {
-        console.log(`[Boot] raw-print.exe trovato: ${cachedRawExePath}`);
+    // Se RawPrint.cs è più recente di raw-print.exe (o se raw-print.exe manca del tutto!), ricompila automaticamente!
+    if (process.platform === 'win32') {
+        const csCandidates = [
+            path_1.default.join(__dirname, '../scripts/RawPrint.cs'),
+            path_1.default.join(process.cwd(), 'apps/print-agent/scripts/RawPrint.cs'),
+            path_1.default.join(process.cwd(), 'scripts/RawPrint.cs'),
+        ];
+        const csFile = csCandidates.find(p => { try {
+            return fs_1.default.existsSync(p);
+        }
+        catch {
+            return false;
+        } });
+        let needsCompile = !found;
+        if (found && csFile) {
+            try {
+                needsCompile = fs_1.default.statSync(csFile).mtimeMs > fs_1.default.statSync(found).mtimeMs;
+            }
+            catch { }
+        }
+        if (needsCompile) {
+            const compiled = tryCompileRawExe();
+            if (compiled)
+                found = compiled;
+        }
     }
-    else {
-        console.warn('[Boot] raw-print.exe NON trovato — il fallback PowerShell sarà usato (latenza maggiore).');
+    cachedRawExePath = found;
+    if (cachedRawExePath) {
+        console.log(`[Boot] Motore Win32 raw-print.exe attivo: ${cachedRawExePath}`);
+    }
+    else if (process.platform === 'win32') {
+        console.warn('[Boot] raw-print.exe NON disponibile — verrà usato il worker PowerShell persistente.');
     }
     return cachedRawExePath;
 }
+// ─── Daemon Nativo Persistente Windows (0ms spawn, 0 file temporanei, ~2ms spooler) ───
+let daemonProc = null;
+let isDaemonReady = false;
+let daemonStdoutBuf = '';
+const daemonQueue = [];
+function startNativePrintDaemon() {
+    if (process.platform !== 'win32')
+        return;
+    const exe = getRawExePath();
+    if (!exe || daemonProc)
+        return;
+    try {
+        const proc = (0, child_process_1.spawn)(exe, ['--daemon'], {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            windowsHide: true,
+        });
+        daemonProc = proc;
+        isDaemonReady = false;
+        daemonStdoutBuf = '';
+        proc.stdout.setEncoding('utf8');
+        proc.stdout.on('data', (chunk) => {
+            daemonStdoutBuf += chunk;
+            let nlIdx;
+            while ((nlIdx = daemonStdoutBuf.indexOf('\n')) !== -1) {
+                const line = daemonStdoutBuf.slice(0, nlIdx).trim();
+                daemonStdoutBuf = daemonStdoutBuf.slice(nlIdx + 1);
+                if (!line)
+                    continue;
+                if (line === 'READY') {
+                    isDaemonReady = true;
+                    console.log('[Native Daemon] ⚡ Spooler Win32 persistente PRONTO (latenza <5ms, zero file temp).');
+                    continue;
+                }
+                const pending = daemonQueue.shift();
+                if (pending) {
+                    clearTimeout(pending.timer);
+                    if (line === 'OK') {
+                        pending.cb(null);
+                    }
+                    else {
+                        pending.cb(new Error(`Win32 spooler response: ${line}`));
+                    }
+                }
+            }
+        });
+        proc.on('exit', () => {
+            daemonProc = null;
+            isDaemonReady = false;
+            while (daemonQueue.length > 0) {
+                const item = daemonQueue.shift();
+                clearTimeout(item.timer);
+                item.cb(new Error('Native print daemon exited'));
+            }
+            // Auto-respawn in background dopo 1s
+            setTimeout(() => startNativePrintDaemon(), 1000);
+        });
+        proc.on('error', () => {
+            daemonProc = null;
+            isDaemonReady = false;
+        });
+    }
+    catch {
+        daemonProc = null;
+        isDaemonReady = false;
+    }
+}
+function sendViaNativeDaemon(printerName, payload, cb) {
+    if (!daemonProc || !isDaemonReady || !daemonProc.stdin.writable) {
+        return false;
+    }
+    try {
+        const nameBuf = Buffer.from(printerName, 'utf8');
+        const headerName = Buffer.allocUnsafe(4);
+        headerName.writeInt32LE(nameBuf.length, 0);
+        const headerLen = Buffer.allocUnsafe(4);
+        headerLen.writeInt32LE(payload.length, 0);
+        const timer = setTimeout(() => {
+            const idx = daemonQueue.findIndex(q => q.timer === timer);
+            if (idx !== -1)
+                daemonQueue.splice(idx, 1);
+            cb(new Error('Timeout daemon spooler Win32'));
+        }, 5000);
+        daemonQueue.push({ cb, timer });
+        daemonProc.stdin.write(Buffer.concat([headerName, nameBuf, headerLen, payload]));
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+// Stampanti virtuali Windows da NON scegliere mai automaticamente come cassa scontrini
+const VIRTUAL_PRINTER_REGEX = /Microsoft Print to PDF|Microsoft XPS Document Writer|OneNote|Fax|Adobe PDF|Foxit|PDFCreator|CutePDF|AnyDesk Printer/i;
+const THERMAL_NAME_REGEX = /\bPOS\b|^POS[-_\s]?|POS-?80|POS-?58|Thermal|Receipt|Xprinter|XP-|TM-T|TM-U|Epson|Custom|Star|TSP|Bixolon|SRP-|Citizen|Rongta|RP80|RP58|Munbyn|Scontrin|Termic/i;
 /** Enumera tutte le stampanti installate nel sistema operativo (macOS o Windows) */
 function getAvailableSystemPrinters() {
     const isWin = process.platform === 'win32';
     try {
         if (isWin) {
-            // 1. Prova prima con reg query nativo Windows (~10ms)
             try {
-                const regOut = (0, child_process_1.execSync)('reg query "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Devices"', { encoding: 'utf8', timeout: 1000 });
+                const regOut = (0, child_process_1.execSync)('reg query "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Devices"', {
+                    encoding: 'utf8',
+                    timeout: 1000,
+                    windowsHide: true,
+                });
                 const lines = regOut.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
                 const list = [];
                 for (const l of lines) {
@@ -369,9 +552,8 @@ function getAvailableSystemPrinters() {
                     return list;
             }
             catch { }
-            // 2. Fallback PowerShell se il registro non risponde
             const cmd = 'powershell -NoProfile -Command "(Get-CimInstance Win32_Printer).Name"';
-            const out = (0, child_process_1.execSync)(cmd, { encoding: 'utf8', timeout: 3000 });
+            const out = (0, child_process_1.execSync)(cmd, { encoding: 'utf8', timeout: 3000, windowsHide: true });
             return out.split(/\r?\n/).map(p => p.trim()).filter(Boolean);
         }
         else {
@@ -392,62 +574,102 @@ function getCachedPrinters() {
     lastCachePrintersTime = now;
     return cachedPrinters;
 }
-/** Rileva la migliore stampante termica POS o la predefinita di sistema */
+/** Rileva la migliore stampante termica POS evitando trappole Windows come "Microsoft Print to PDF" */
+function resolveBestPrinterFromList(printers, osDefault) {
+    const realPrinters = printers.filter(p => !VIRTUAL_PRINTER_REGEX.test(p));
+    const cleanOsDefault = osDefault && !VIRTUAL_PRINTER_REGEX.test(osDefault) ? osDefault : null;
+    // 1. Se la predefinita dell'OS è già una stampante POS/termica reale, usala subito
+    if (cleanOsDefault && THERMAL_NAME_REGEX.test(cleanOsDefault)) {
+        return cleanOsDefault;
+    }
+    // 2. Cerca esplicitamente una stampante POS / termica installata (es. POS-80 su Windows 11 anche se la default è Print to PDF!)
+    const posPrinter = realPrinters.find(p => /\bPOS\b/i.test(p) || p.toUpperCase().startsWith('POS'));
+    if (posPrinter)
+        return posPrinter;
+    const thermalPrinter = realPrinters.find(p => THERMAL_NAME_REGEX.test(p));
+    if (thermalPrinter)
+        return thermalPrinter;
+    // 3. Altrimenti usa la predefinita dell'OS (purché non sia PDF/Fax virtuale)
+    if (cleanOsDefault)
+        return cleanOsDefault;
+    // 4. Fallback sulla prima stampante fisica reale
+    return realPrinters[0] || printers[0] || null;
+}
 function getDefaultSystemPrinter() {
     const isWin = process.platform === 'win32';
-    // 1. Cerca PRIMA la stampante predefinita di default configurata dall'utente nel sistema operativo
+    let osDefault = null;
     try {
         if (isWin) {
-            // Su Windows 10/11 reg query è istantaneo (~10ms)
             try {
-                const regOut = (0, child_process_1.execSync)('reg query "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows" /v Device', { encoding: 'utf8', timeout: 1000 });
+                const regOut = (0, child_process_1.execSync)('reg query "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows" /v Device', {
+                    encoding: 'utf8',
+                    timeout: 800,
+                    windowsHide: true,
+                });
                 const match = regOut.match(/Device\s+REG_SZ\s+([^,\r\n]+)/i);
-                if (match && match[1]) {
-                    const defPrinter = match[1].trim();
-                    console.log(`[Printer Discovery] Stampante predefinita di Windows trovata: "${defPrinter}"`);
-                    return defPrinter;
-                }
+                if (match && match[1])
+                    osDefault = match[1].trim();
             }
             catch { }
-            // Fallback PowerShell
-            const cmdDefCim = 'powershell -NoProfile -Command "(Get-CimInstance Win32_Printer | Where-Object { $_.Default -eq $true } | Select-Object -First 1).Name"';
-            const outDefCim = (0, child_process_1.execSync)(cmdDefCim, { encoding: 'utf8', timeout: 3000 }).trim();
-            if (outDefCim) {
-                console.log(`[Printer Discovery] Stampante predefinita trovata via PowerShell: "${outDefCim}"`);
-                return outDefCim;
-            }
         }
         else {
-            const dOut = (0, child_process_1.execSync)('lpstat -d 2>/dev/null || true', { encoding: 'utf8', timeout: 2000 });
+            const dOut = (0, child_process_1.execSync)('lpstat -d 2>/dev/null || true', { encoding: 'utf8', timeout: 1500 });
             const dMatch = dOut.match(/:\s*([^\r\n]+)/);
             if (dMatch && dMatch[1] && !dMatch[1].toLowerCase().includes('nessuna') && !dMatch[1].toLowerCase().includes('no default')) {
-                return dMatch[1].trim();
+                osDefault = dMatch[1].trim();
             }
         }
     }
     catch { }
     const printers = getCachedPrinters();
-    console.log(`[Printer Discovery] Stampanti installate nel sistema: [${printers.map(p => `"${p}"`).join(', ')}]`);
-    // 2. Cerca una stampante che contiene "POS" nel nome (es. "POS-80", "POS-58", "POS Thermal")
-    const posPrinter = printers.find(p => /\bPOS\b/i.test(p) || p.toUpperCase().startsWith('POS'));
-    if (posPrinter) {
-        console.log(`[Printer Discovery] ✅ Stampante POS trovata per nome: "${posPrinter}"`);
-        return posPrinter;
-    }
-    // 3. Se non c'è una stampante "POS", cerca altri pattern noti di stampanti termiche
-    const thermalPrinter = printers.find(p => /80|58|Thermal|Receipt|Xprinter|Epson|Custom|Stampante|Scontrin/i.test(p));
-    if (thermalPrinter) {
-        console.log(`[Printer Discovery] Stampante termica trovata per pattern: "${thermalPrinter}"`);
-        return thermalPrinter;
-    }
-    // 4. Fallback sulla prima stampante installata
-    if (printers[0]) {
-        console.log(`[Printer Discovery] Nessuna stampante POS trovata, uso la prima disponibile: "${printers[0]}"`);
+    const chosen = resolveBestPrinterFromList(printers, osDefault);
+    if (chosen) {
+        console.log(`[Printer Discovery] ✅ Stampante selezionata: "${chosen}" (disponibili: [${printers.join(', ')}])`);
     }
     else {
-        console.warn('[Printer Discovery] ⚠️ NESSUNA STAMPANTE TROVATA nel sistema! Collegare una stampante POS e impostarla come predefinita.');
+        console.warn('[Printer Discovery] ⚠️ Nessuna stampante trovata nel sistema.');
     }
-    return printers[0] || null;
+    return chosen;
+}
+/** Aggiorna la cache stampanti in modo 100% asincrono senza mai bloccare l'event loop */
+function refreshPrinterCacheAsync() {
+    if (process.platform === 'win32') {
+        (0, child_process_1.execFile)('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Devices'], { timeout: 1500, windowsHide: true }, (err, stdout) => {
+            if (!err && stdout) {
+                const list = [];
+                for (const l of stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean)) {
+                    const m = l.match(/^([^\s].*?)\s+REG_SZ\s+/);
+                    if (m && m[1])
+                        list.push(m[1].trim());
+                }
+                if (list.length > 0) {
+                    cachedPrinters = list;
+                    lastCachePrintersTime = Date.now();
+                    (0, child_process_1.execFile)('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows', '/v', 'Device'], { timeout: 1200, windowsHide: true }, (_e2, out2) => {
+                        const m2 = out2 ? out2.match(/Device\s+REG_SZ\s+([^,\r\n]+)/i) : null;
+                        const osDef = m2 && m2[1] ? m2[1].trim() : null;
+                        cachedDefaultPrinter = resolveBestPrinterFromList(list, osDef);
+                        lastCacheDefTime = Date.now();
+                    });
+                }
+            }
+        });
+    }
+    else {
+        (0, child_process_1.execFile)('lpstat', ['-e'], { timeout: 1500 }, (err, stdout) => {
+            if (!err && stdout !== undefined) {
+                const list = stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                cachedPrinters = list;
+                lastCachePrintersTime = Date.now();
+                (0, child_process_1.execFile)('lpstat', ['-d'], { timeout: 1500 }, (_e2, out2) => {
+                    const m2 = out2 ? out2.match(/:\s*([^\r\n]+)/) : null;
+                    const osDef = m2 && m2[1] && !/nessuna|no default/i.test(m2[1]) ? m2[1].trim() : null;
+                    cachedDefaultPrinter = resolveBestPrinterFromList(list, osDef);
+                    lastCacheDefTime = Date.now();
+                });
+            }
+        });
+    }
 }
 function getCachedDefaultPrinter() {
     const now = Date.now();
@@ -488,6 +710,26 @@ class SystemDefaultPrinterAdapter {
             return this;
         }
         const isWin = process.platform === 'win32';
+        if (isWin) {
+            const targetP = this.printerName || getCachedDefaultPrinter() || '';
+            const t0 = Date.now();
+            // ── Percorso 0 (ULTRA-VELOCE <5ms): Daemon Win32 persistente in memoria (zero file temp, zero spawn) ──
+            if (targetP && sendViaNativeDaemon(targetP, fullBuffer, (daemonErr) => {
+                if (!daemonErr) {
+                    console.log(`[Native Daemon] ⚡ Stampa inviata in ${Date.now() - t0}ms (${fullBuffer.length} bytes → "${targetP}")`);
+                    if (callback)
+                        callback(null);
+                    return;
+                }
+                console.warn(`[Native Daemon] Errore (${daemonErr.message}), riprovo con raw-print.exe CLI...`);
+                this.sendWindowsFileFallback(targetP, fullBuffer, callback);
+            })) {
+                return this;
+            }
+            // ── Percorso 1/2: Fallback file raw-print.exe / PowerShell ──
+            this.sendWindowsFileFallback(targetP, fullBuffer, callback);
+            return this;
+        }
         const tmpDir = os_1.default.tmpdir();
         const tmpFile = path_1.default.join(tmpDir, `sagrapos_job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.raw`);
         const cleanup = () => { try {
@@ -503,56 +745,61 @@ class SystemDefaultPrinterAdapter {
                 callback(err);
             return this;
         }
-        if (isWin) {
-            const targetP = this.printerName || getCachedDefaultPrinter() || '';
-            const rawExe = getRawExePath();
-            // ── Percorso 1: raw-print.exe nativo (~15ms) — asincrono, non blocca Node ──
-            if (rawExe && targetP) {
-                (0, child_process_1.execFile)(rawExe, [targetP, tmpFile], { timeout: 5000 }, (err) => {
-                    if (!err) {
-                        console.log(`[Default Printer] ✅ Stampa inviata con successo via raw-print.exe (${fullBuffer.length} bytes → "${targetP}")`);
-                        cleanup();
-                        if (callback)
-                            callback(null);
-                        return;
-                    }
-                    console.warn(`[RawPrint.exe] Fallito (${err.message}), uso fallback PowerShell...`);
-                    sendViaPowerShellFallback(targetP, tmpFile, fullBuffer.length, callback, cleanup);
-                });
+        // macOS / Linux CUPS
+        const available = getCachedPrinters();
+        const isRealPrinter = Boolean(this.printerName && available.includes(this.printerName));
+        const target = isRealPrinter ? this.printerName : getCachedDefaultPrinter();
+        const cupsArgs = target ? ['-l', '-P', target, tmpFile] : ['-l', tmpFile];
+        if (target) {
+            (0, child_process_1.execFile)('cupsenable', [target], { timeout: 1500 }, () => { });
+        }
+        (0, child_process_1.execFile)('lpr', cupsArgs, { timeout: 8000 }, (err) => {
+            cleanup();
+            if (err) {
+                console.warn('[CUPS] Errore stampa:', err.message);
+                if (callback)
+                    callback(err);
             }
             else {
-                // ── Percorso 2: fallback diretto se exe non trovato ──
-                sendViaPowerShellFallback(targetP, tmpFile, fullBuffer.length, callback, cleanup);
+                console.log(`[Default Printer] ✅ Stampa inviata con successo (${fullBuffer.length} bytes → "${target || 'default'}")`);
+                if (callback)
+                    callback(null);
             }
+        });
+        return this;
+    }
+    sendWindowsFileFallback(targetP, fullBuffer, callback) {
+        const tmpFile = path_1.default.join(os_1.default.tmpdir(), `sagrapos_job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.raw`);
+        const cleanup = () => { try {
+            fs_1.default.unlinkSync(tmpFile);
         }
-        else {
-            // macOS / Linux CUPS
-            const available = getCachedPrinters();
-            const isRealPrinter = Boolean(this.printerName && available.includes(this.printerName));
-            const target = isRealPrinter ? this.printerName : getCachedDefaultPrinter();
-            const cupsArgs = target ? ['-l', '-P', target, tmpFile] : ['-l', tmpFile];
-            if (target) {
-                try {
-                    (0, child_process_1.execSync)(`cupsenable "${target}" 2>/dev/null || true`, { timeout: 2000 });
-                }
-                catch { }
-            }
-            (0, child_process_1.execFile)('lpr', cupsArgs, { timeout: 8000 }, (err) => {
-                if (err) {
-                    console.warn('[CUPS] Errore stampa:', err.message);
+        catch { } };
+        try {
+            fs_1.default.writeFileSync(tmpFile, fullBuffer);
+        }
+        catch (err) {
+            if (callback)
+                callback(err);
+            return;
+        }
+        const rawExe = getRawExePath();
+        if (rawExe && targetP) {
+            (0, child_process_1.execFile)(rawExe, [targetP, tmpFile], { timeout: 5000, windowsHide: true }, (err) => {
+                if (!err) {
+                    console.log(`[Default Printer] ✅ Stampa inviata via raw-print.exe CLI (${fullBuffer.length} bytes → "${targetP}")`);
                     cleanup();
-                    if (callback)
-                        callback(err);
-                }
-                else {
-                    console.log(`[Default Printer] ✅ Stampa inviata con successo (${fullBuffer.length} bytes → "${target || 'default'}")`);
-                    cleanup();
+                    startNativePrintDaemon();
                     if (callback)
                         callback(null);
+                    return;
                 }
+                console.warn(`[RawPrint.exe] Fallito (${err.message}), uso fallback PowerShell...`);
+                sendViaPowerShellFallback(targetP, tmpFile, fullBuffer.length, callback, cleanup);
             });
         }
-        return this;
+        else {
+            sendViaPowerShellFallback(targetP, tmpFile, fullBuffer.length, callback, cleanup);
+        }
     }
 }
 /**
@@ -630,11 +877,15 @@ function openPrinterDevice(pc) {
     }
     // 2. Se su macOS o Windows e presente una stampante termica/POS o di sistema (es. POS-80)
     const availablePrinters = getCachedPrinters();
+    const isExactInstalledPrinter = Boolean(pc?.name && availablePrinters.includes(pc.name));
     const isGenericDummy = !pc?.name ||
-        ['stampante', 'predefinita', 'sistema', 'default', 'cassa', 'pos'].includes(pc.name.trim().toLowerCase());
+        ['stampante', 'predefinita', 'sistema', 'default'].includes(pc.name.trim().toLowerCase());
     let targetPrinter = null;
-    if (pc?.name && !isGenericDummy && availablePrinters.includes(pc.name)) {
+    if (isExactInstalledPrinter) {
         targetPrinter = pc.name;
+    }
+    else if (pc?.name && !isGenericDummy && availablePrinters.some(p => p.toLowerCase() === pc.name.trim().toLowerCase())) {
+        targetPrinter = availablePrinters.find(p => p.toLowerCase() === pc.name.trim().toLowerCase()) || null;
     }
     else {
         targetPrinter = getCachedDefaultPrinter();
@@ -683,7 +934,7 @@ function getPrinterConfigForRole(role, remotePrinters) {
     if (remote)
         return remote;
     // 3. ZERO-CONFIG DEFAULT: Ritorna la stampante termica predefinita di default
-    const defName = getDefaultSystemPrinter() || undefined;
+    const defName = getCachedDefaultPrinter() || undefined;
     return {
         type: 'USB',
         role: role,
@@ -706,7 +957,9 @@ function formatTwoColumns(left, right, width = 32) {
     const spaces = Math.max(1, width - l.length - r.length);
     return l + ' '.repeat(spaces) + r;
 }
-/** Rasterizza e invia un'immagine PNG via comando ESC/POS GS v 0 (formato compatto ed elegante) */
+// Cache dei buffer ESC/POS rasterizzati per i loghi (zero decodifica PNG durante la vendita!)
+const rasterImageCache = new Map();
+/** Rasterizza e invia un'immagine PNG via comando ESC/POS GS v 0 (con cache in memoria) */
 function printRasterImage(printer, base64Data, maxWidth = 240) {
     if (!base64Data || typeof base64Data !== 'string')
         return;
@@ -714,6 +967,13 @@ function printRasterImage(printer, base64Data, maxWidth = 240) {
         const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '').trim();
         if (!cleanBase64)
             return;
+        const cacheKey = `${maxWidth}:${cleanBase64.length}:${cleanBase64.slice(0, 48)}:${cleanBase64.slice(-48)}`;
+        const cachedPacket = rasterImageCache.get(cacheKey);
+        if (cachedPacket) {
+            if (printer.raw)
+                printer.raw(cachedPacket);
+            return;
+        }
         const rawBuffer = Buffer.from(cleanBase64, 'base64');
         const png = PNG.sync.read(rawBuffer);
         let targetWidth = png.width;
@@ -737,7 +997,7 @@ function printRasterImage(printer, base64Data, maxWidth = 240) {
                 const b = png.data[idx + 2];
                 const a = png.data[idx + 3];
                 if (a < 128)
-                    continue; // Trasparente = bianco
+                    continue;
                 const lum = 0.299 * r + 0.587 * g + 0.114 * b;
                 if (lum < 160) {
                     bitmap[y * bytesWidth + (x >> 3)] |= (0x80 >> (x & 7));
@@ -748,17 +1008,18 @@ function printRasterImage(printer, base64Data, maxWidth = 240) {
         const xH = (bytesWidth >> 8) & 0xff;
         const yL = targetHeight & 0xff;
         const yH = (targetHeight >> 8) & 0xff;
-        // ESC a 1 (Centro) + GS v 0 (Stampa immagine raster)
         const header = Buffer.from([
             0x1b, 0x61, 0x01,
             0x1d, 0x76, 0x30, 0x00,
             xL, xH, yL, yH
         ]);
         const footer = Buffer.from([0x0a, 0x1b, 0x61, 0x00]);
+        const fullPacket = Buffer.concat([header, bitmap, footer]);
+        if (rasterImageCache.size > 16)
+            rasterImageCache.clear();
+        rasterImageCache.set(cacheKey, fullPacket);
         if (printer.raw) {
-            printer.raw(header);
-            printer.raw(bitmap);
-            printer.raw(footer);
+            printer.raw(fullPacket);
         }
     }
     catch (err) {

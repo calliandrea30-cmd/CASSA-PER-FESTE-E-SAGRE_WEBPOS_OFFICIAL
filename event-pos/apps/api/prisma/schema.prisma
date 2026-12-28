@@ -79,11 +79,13 @@ model Category {
 
 model Product {
   id            String           @id @default(uuid())
+  code          Int?
   eventId       String
   categoryId    String
   name          String
   price         Float
   available     Boolean          @default(true)
+  deleted       Boolean          @default(false)
   stock         Int?             @default(999)
   popularity    Int              @default(0)
   department    String?
@@ -96,6 +98,8 @@ model Product {
   category      Category         @relation(fields: [categoryId], references: [id])
   orderItems    OrderItem[]
   variants      ProductVariant[]
+
+  @@index([eventId, code])
 }
 
 model ProductVariant {

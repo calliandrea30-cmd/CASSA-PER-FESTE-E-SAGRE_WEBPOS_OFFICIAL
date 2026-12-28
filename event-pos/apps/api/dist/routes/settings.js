@@ -5,15 +5,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = default_1;
 const prisma_1 = __importDefault(require("../lib/prisma"));
+const printCache_1 = require("../lib/printCache");
 async function default_1(fastify) {
     // ── GET /settings ─────────────────────────────────────────────────────────
     fastify.get('/settings', async () => {
-        const setting = await prisma_1.default.setting.upsert({
-            where: { id: 'default' },
-            update: {},
-            create: { id: 'default' },
-        });
-        return setting;
+        return (0, printCache_1.getCachedSettings)();
     });
     // ── PUT /settings ─────────────────────────────────────────────────────────
     fastify.put('/settings', async (request, reply) => {
@@ -55,6 +51,7 @@ async function default_1(fastify) {
                 update: safeData,
                 create: { id: 'default', ...safeData },
             });
+            (0, printCache_1.setCachedSettings)(updated);
             return updated;
         }
         catch (err) {
@@ -87,7 +84,7 @@ async function default_1(fastify) {
                 },
             ],
         };
-        const printerConfigs = await prisma_1.default.printerConfig.findMany();
+        const printerConfigs = await (0, printCache_1.getCachedAllPrinters)();
         const printJob = await prisma_1.default.printJob.create({
             data: {
                 orderId: 'test-order-id',

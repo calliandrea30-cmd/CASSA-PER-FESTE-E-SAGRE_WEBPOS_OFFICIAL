@@ -39,14 +39,24 @@ server.get('/health', async () => ({ status: 'ok', ts: Date.now() }));
 
 // ── Server Info (usato dal launcher per rilevare IP locale) ───────────────────
 server.get('/api/server-info', async () => {
-  const localIPs: string[] = [];
+  const primaryIPs: string[] = [];
+  const secondaryIPs: string[] = [];
   try {
-    for (const [, addrs] of Object.entries(os.networkInterfaces())) {
+    for (const [ifName, addrs] of Object.entries(os.networkInterfaces())) {
+      const lowerName = ifName.toLowerCase();
+      const isVirtual = /vbox|virtualbox|vmware|wsl|vethernet|hyper-v|docker|loopback|tailscale|zerotier/i.test(lowerName);
       for (const a of addrs ?? []) {
-        if (a.family === 'IPv4' && !a.internal) localIPs.push(a.address);
+        if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) {
+          if (isVirtual || a.address === '192.168.56.1') {
+            secondaryIPs.push(a.address);
+          } else {
+            primaryIPs.push(a.address);
+          }
+        }
       }
     }
   } catch {}
+  const localIPs = [...primaryIPs, ...secondaryIPs];
   return {
     status: 'ok',
     version: '2.0.0',
@@ -152,6 +162,16 @@ function setupSocketHandlers() {
 // ── Boot ─────────────────────────────────────────────────────────────────────
 const start = async () => {
   try {
+    // Attiva SQLite WAL + synchronous NORMAL per azzerare la latenza di commit su Windows NTFS
+    try {
+      await prisma.$queryRawUnsafe('PRAGMA journal_mode = WAL;');
+      await prisma.$queryRawUnsafe('PRAGMA synchronous = NORMAL;');
+      await prisma.$queryRawUnsafe('PRAGMA busy_timeout = 5000;');
+      server.log.info('[SQLite] Modalità WAL + synchronous=NORMAL attivata.');
+    } catch (pragmaErr) {
+      server.log.warn(`[SQLite] Impossibile impostare PRAGMA WAL: ${String(pragmaErr)}`);
+    }
+
     const port = parseInt(process.env.PORT || '3001', 10);
     setupSocketHandlers();
     await server.listen({ port, host: '0.0.0.0' });

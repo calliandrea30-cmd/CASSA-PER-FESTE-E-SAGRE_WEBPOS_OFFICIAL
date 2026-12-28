@@ -1,16 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import prisma from '../lib/prisma';
+import { getCachedSettings, setCachedSettings, getCachedAllPrinters } from '../lib/printCache';
 
 export default async function (fastify: FastifyInstance) {
 
   // ── GET /settings ─────────────────────────────────────────────────────────
   fastify.get('/settings', async () => {
-    const setting = await prisma.setting.upsert({
-      where: { id: 'default' },
-      update: {},
-      create: { id: 'default' },
-    });
-    return setting;
+    return getCachedSettings();
   });
 
   // ── PUT /settings ─────────────────────────────────────────────────────────
@@ -56,6 +52,7 @@ export default async function (fastify: FastifyInstance) {
         update: safeData,
         create: { id: 'default', ...safeData },
       });
+      setCachedSettings(updated);
       return updated;
     } catch (err: any) {
       reply.status(500).send({ error: err.message || 'Errore salvataggio impostazioni' });
@@ -90,7 +87,7 @@ export default async function (fastify: FastifyInstance) {
       ],
     };
 
-    const printerConfigs = await prisma.printerConfig.findMany();
+    const printerConfigs = await getCachedAllPrinters();
 
     const printJob = await prisma.printJob.create({
       data: {

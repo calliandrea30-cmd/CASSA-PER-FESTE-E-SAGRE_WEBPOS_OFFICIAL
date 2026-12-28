@@ -1,7 +1,8 @@
 #!/bin/bash
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-if [ -d "$SCRIPT_DIR/event-pos" ]; then
-  cd "$SCRIPT_DIR/event-pos" && bash ./SagraPOS.command "$@"
+if [ -f "$SCRIPT_DIR/event-pos/SagraPOS.command" ]; then
+  cd "$SCRIPT_DIR/event-pos" && exec bash ./SagraPOS.command "$@"
 else
-  cd "$SCRIPT_DIR" && bash ./SagraPOS.command "$@"
+  echo "❌ Cartella event-pos non trovata accanto a SagraPOS.command"
+  exit 1
 fi

@@ -1,8 +1,12 @@
 #!/bin/bash
 BASE_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
 if [ -f "$BASE_DIR/event-pos/SagraPOS.command" ]; then
-  DIR="$BASE_DIR/event-pos"
+  CMD_FILE="$BASE_DIR/event-pos/SagraPOS.command"
+elif [ -f "$BASE_DIR/SagraPOS.command" ]; then
+  CMD_FILE="$BASE_DIR/SagraPOS.command"
 else
-  DIR="$BASE_DIR"
+  exit 1
 fi
-osascript -e "tell application \"Terminal\" to do script \"cd \\\"$DIR\\\" && bash ./SagraPOS.command\" activate"
+xattr -d com.apple.quarantine "$CMD_FILE" 2>/dev/null || true
+chmod +x "$CMD_FILE" 2>/dev/null || true
+open -a Terminal "$CMD_FILE"
