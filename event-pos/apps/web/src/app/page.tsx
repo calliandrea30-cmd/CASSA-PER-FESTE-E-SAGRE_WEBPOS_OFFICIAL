@@ -38,9 +38,12 @@ import {
   Check,
   Delete,
   Monitor,
+  Camera,
+  ExternalLink,
+  Copy,
 } from "lucide-react";
 import Link from "next/link";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiBase } from "@/lib/api";
 import { useSocket, ConnectionBadge } from "@/hooks/useSocket";
 
 interface CategoryDef {
@@ -112,6 +115,17 @@ export default function POS() {
   const [showOrderCodeModal, setShowOrderCodeModal] = useState(false);
   const [orderCodeInput, setOrderCodeInput] = useState("");
   const [orderCodeError, setOrderCodeError] = useState<string | null>(null);
+  const [showDevicesModal, setShowDevicesModal] = useState(false);
+  const [devicesTab, setDevicesTab] = useState<"unified-split" | "unified-single" | "legacy-http">("unified-split");
+  const [legacyMode, setLegacyMode] = useState<"split" | "single">("split");
+  const [serverNetInfo, setServerNetInfo] = useState<{
+    ip: string;
+    port: number;
+    httpsPort: number;
+    httpsActive: boolean;
+  }>({ ip: "localhost", port: 3001, httpsPort: 3443, httpsActive: true });
+  const [scannerReservedUntil, setScannerReservedUntil] = useState<number | null>(null);
+  const [scannerCountdown, setScannerCountdown] = useState<number>(0);
 
   // Checkout state
   const [cashReceived, setCashReceived] = useState<string>("");
@@ -133,6 +147,8 @@ export default function POS() {
   const orderSummaryListRef = useRef<HTMLDivElement>(null);
   const eventIdRef = useRef<string | null>(null);
   const stationIdRef = useRef<string | null>(null);
+  const lastProcessedScanRef = useRef<{ code: string; ts: number }>({ code: "", ts: 0 });
+  const incomingScanHandlerRef = useRef<(code: string) => void>(() => {});
 
   useEffect(() => {
     eventIdRef.current = eventId;
@@ -325,6 +341,22 @@ export default function POS() {
     const unsubSusp = on("suspended-order-updated", () => {
       fetchSuspended();
     });
+    const unsubQrScan = on("scanner-qr-code", (payload: any) => {
+      if (!payload || !payload.code) return;
+      if (payload.stationId && stationIdRef.current && payload.stationId !== stationIdRef.current) {
+        return;
+      }
+      const ts = Number(payload.ts) || Date.now();
+      if (
+        lastProcessedScanRef.current.code === payload.code &&
+        Math.abs(ts - lastProcessedScanRef.current.ts) < 1500
+      ) {
+        return;
+      }
+      lastProcessedScanRef.current = { code: payload.code, ts };
+      setScannerReservedUntil(null);
+      incomingScanHandlerRef.current(payload.code);
+    });
 
     return () => {
       unsubUpdated();
@@ -336,6 +368,7 @@ export default function POS() {
       unsubCat();
       unsubStorno();
       unsubSusp();
+      unsubQrScan();
     };
   }, [on, fetchProducts, fetchCategories, fetchSuspended]);
 
@@ -475,45 +508,138 @@ export default function POS() {
     return articoli;
   }, []);
 
-  const handleLoadOrderCode = useCallback(() => {
-    const raw = orderCodeInput.trim();
-    if (!raw) return;
+  const applyProLocoOrderCode = useCallback(
+    (rawInput: string, source: "manual" | "scanner" = "manual") => {
+      const raw = (rawInput || "").trim();
+      if (!raw) return;
 
-    setOrderCodeError(null);
-    try {
-      const articoli = decodificaOrdineProLoco(raw);
-      let loadedCount = 0;
-      const missingCodes: number[] = [];
+      setOrderCodeError(null);
+      try {
+        const articoli = decodificaOrdineProLoco(raw);
+        let loadedCount = 0;
+        const missingCodes: number[] = [];
 
-      articoli.forEach((art) => {
-        const p = products.find(
-          (prod) => (prod.code === art.cod || prod.cod === art.cod) && prod.available !== false,
-        );
-        if (p) {
-          cart.addItem(p, undefined, art.qty);
-          loadedCount += art.qty;
-        } else {
-          missingCodes.push(art.cod);
+        articoli.forEach((art) => {
+          const p = products.find(
+            (prod) => (prod.code === art.cod || prod.cod === art.cod) && prod.available !== false,
+          );
+          if (p) {
+            cart.addItem(p, undefined, art.qty);
+            loadedCount += art.qty;
+          } else {
+            missingCodes.push(art.cod);
+          }
+        });
+
+        if (loadedCount > 0) {
+          const prefix = source === "scanner" ? "📷 QR fotocamera" : "Codice";
+          showToast(`${prefix} (${raw.toUpperCase()}): caricati ${loadedCount} articoli ✓`, "success");
+          setOrderCodeInput("");
+          setShowOrderCodeModal(false);
         }
+
+        if (missingCodes.length > 0) {
+          const missingMsg = `Codici non trovati nel listino attuale: ${missingCodes.join(", ")}`;
+          setOrderCodeError(missingMsg);
+          showToast(missingMsg, "error");
+        }
+      } catch (err: any) {
+        const msg = err.message || "Formato codice non valido";
+        setOrderCodeError(msg);
+        showToast(`Errore QR: ${msg}`, "error");
+      }
+    },
+    [decodificaOrdineProLoco, products, cart, showToast],
+  );
+
+  useEffect(() => {
+    incomingScanHandlerRef.current = (code: string) => {
+      applyProLocoOrderCode(code, "scanner");
+    };
+  }, [applyProLocoOrderCode]);
+
+  const handleLoadOrderCode = useCallback(() => {
+    applyProLocoOrderCode(orderCodeInput, "manual");
+  }, [orderCodeInput, applyProLocoOrderCode]);
+
+  // ── Server Network Info & Shared Camera Scanner Reservation ────────────────
+  const loadServerNetInfo = useCallback(async () => {
+    try {
+      const info = await apiFetch("/server-info");
+      const fallbackHost = typeof window !== "undefined" ? window.location.hostname : "localhost";
+      const ip =
+        (Array.isArray(info?.localIPs) && info.localIPs[0]) ||
+        (fallbackHost !== "localhost" && fallbackHost !== "127.0.0.1" ? fallbackHost : "localhost");
+      setServerNetInfo({
+        ip,
+        port: Number(info?.port) || 3001,
+        httpsPort: Number(info?.httpsPort) || 3443,
+        httpsActive: info?.httpsActive !== false,
       });
-
-      if (loadedCount > 0) {
-        showToast(`Caricati ${loadedCount} articoli dal codice ${raw.toUpperCase()} ✓`, "success");
-        setOrderCodeInput("");
-        setShowOrderCodeModal(false);
-      }
-
-      if (missingCodes.length > 0) {
-        const missingMsg = `Codici non trovati nel listino attuale: ${missingCodes.join(", ")}`;
-        setOrderCodeError(missingMsg);
-        showToast(missingMsg, "error");
-      }
-    } catch (err: any) {
-      const msg = err.message || "Formato codice non valido";
-      setOrderCodeError(msg);
-      showToast(`Errore: ${msg}`, "error");
+    } catch {
+      const fallbackHost = typeof window !== "undefined" ? window.location.hostname : "localhost";
+      setServerNetInfo((prev) => ({ ...prev, ip: fallbackHost }));
     }
-  }, [orderCodeInput, decodificaOrdineProLoco, products, cart, showToast]);
+  }, []);
+
+  const openDevicesModal = useCallback(() => {
+    setShowDevicesModal(true);
+    loadServerNetInfo();
+  }, [loadServerNetInfo]);
+
+  const cancelSharedScanner = useCallback(async () => {
+    setScannerReservedUntil(null);
+    setScannerCountdown(0);
+    if (!stationId) return;
+    try {
+      await apiFetch(`/scanner/reserve?stationId=${encodeURIComponent(stationId)}`, {
+        method: "DELETE",
+      });
+      showToast("Fotocamera QR sul tablet richiusa (torna al riepilogo)", "info");
+    } catch {}
+  }, [stationId, showToast]);
+
+  const reserveSharedScanner = useCallback(async () => {
+    if (!stationId) return;
+    if (scannerReservedUntil && scannerReservedUntil > Date.now()) {
+      await cancelSharedScanner();
+      return;
+    }
+    try {
+      const res = await apiFetch("/scanner/reserve", {
+        method: "POST",
+        body: JSON.stringify({
+          stationId,
+          stationName,
+          durationMs: 25000,
+        }),
+      });
+      const exp = res?.reservation?.expiresAt || Date.now() + 25000;
+      setScannerReservedUntil(exp);
+      showToast(`📷 Fotocamera QR attivata sul tablet per ${stationName} (25s)`, "info");
+    } catch (e: any) {
+      showToast(`Impossibile attivare la fotocamera sul tablet: ${e?.message || "errore"}`, "error");
+    }
+  }, [stationId, stationName, scannerReservedUntil, cancelSharedScanner, showToast]);
+
+  useEffect(() => {
+    if (!scannerReservedUntil) {
+      setScannerCountdown(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.ceil((scannerReservedUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        setScannerReservedUntil(null);
+        setScannerCountdown(0);
+      } else {
+        setScannerCountdown(left);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [scannerReservedUntil]);
 
   // ── Checkout & Discounts Math ──────────────────────────────────────────────
   const initialTotal = roundCurrency(
@@ -543,6 +669,63 @@ export default function POS() {
   const totalDiscounts = roundCurrency(initialTotal - finalTotal);
   const cash = Number(cashReceived) || 0;
   const change = Math.max(0, roundCurrency(cash - finalTotal));
+
+  // ── Live Customer Display Sync (Single & Split-Screen 2-Casse) ─────────────
+  useEffect(() => {
+    if (!stationId) return;
+    const timer = window.setTimeout(() => {
+      const displayItems = cart.items.map((i) => {
+        const parsed = resolveItemNoteAndVariant(i);
+        const isFree = freeItems.has(i.id);
+        const unitPrice = isFree ? 0 : roundCurrency(i.product.price + (i.variant?.priceDelta || 0));
+        return {
+          id: i.id,
+          name: i.product.name,
+          variantName: parsed.variantName,
+          note: parsed.note,
+          quantity: i.quantity,
+          unitPrice,
+          lineTotal: roundCurrency(unitPrice * i.quantity),
+          isFree,
+        };
+      });
+
+      apiFetch(`/display/${stationId}`, {
+        method: "POST",
+        body: JSON.stringify({
+          stationId,
+          stationName,
+          eventId: eventId || undefined,
+          items: displayItems,
+          subtotal: initialTotal,
+          discount: totalDiscounts,
+          total: finalTotal,
+          totalPieces: cart.items.reduce((sum, item) => sum + item.quantity, 0),
+          orderMode,
+          customerName: customerName.trim(),
+          cashReceived: showCheckout && cash > 0 ? cash : undefined,
+          change: showCheckout && cash > 0 ? change : undefined,
+          checkoutOpen: showCheckout,
+        }),
+      }).catch(() => {});
+    }, 100);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    stationId,
+    stationName,
+    eventId,
+    cart.items,
+    freeItems,
+    initialTotal,
+    totalDiscounts,
+    finalTotal,
+    orderMode,
+    customerName,
+    showCheckout,
+    cash,
+    change,
+  ]);
 
   const resetCheckout = () => {
     setShowCheckout(false);
@@ -718,6 +901,31 @@ export default function POS() {
           }),
         }),
       });
+
+      // Aggiorna subito lo schermo cliente con conferma ordine e resto
+      apiFetch(`/display/${stationId}`, {
+        method: "POST",
+        body: JSON.stringify({
+          stationId,
+          stationName,
+          eventId,
+          items: [],
+          subtotal: 0,
+          discount: 0,
+          total: 0,
+          totalPieces: 0,
+          checkoutOpen: false,
+          completedOrder: {
+            orderNumber: orderResult?.orderNumber ?? 0,
+            total: finalTotal,
+            paymentType,
+            cashReceived: paymentType === "CASH" && cash > 0 ? cash : undefined,
+            change: paymentType === "CASH" && cash > 0 ? change : undefined,
+            customerName: defaultCustomerLabel,
+            completedAt: Date.now(),
+          },
+        }),
+      }).catch(() => {});
 
       cart.clearCart();
       resetCheckout();
@@ -1386,6 +1594,34 @@ export default function POS() {
           >
             <QrCode className="w-3.5 h-3.5" />
             <span>Codice QR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={reserveSharedScanner}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              scannerCountdown > 0
+                ? "bg-[#CCF35A] text-[#141519] shadow-sm animate-pulse"
+                : "text-white/85 hover:text-white hover:bg-white/10"
+            }`}
+            title={
+              scannerCountdown > 0
+                ? "Tocca per richiudere la fotocamera sul tablet e tornare al riepilogo"
+                : "Attiva subito la fotocamera QR sul tablet cliente (25s)"
+            }
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>{scannerCountdown > 0 ? `Chiudi Cam (${scannerCountdown}s)` : "Cam QR"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openDevicesModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 whitespace-nowrap transition"
+            title="Collega Tablet (Schermo Cliente + Fotocamera QR 2-in-1)"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>Display</span>
           </button>
 
           <Link
@@ -2436,6 +2672,41 @@ export default function POS() {
               </button>
             </div>
 
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                <Camera className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span>
+                  {scannerCountdown > 0
+                    ? `Fotocamera QR aperta sul tablet per ${stationName} (${scannerCountdown}s)`
+                    : "Attiva la fotocamera QR direttamente sullo schermo cliente:"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={reserveSharedScanner}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold transition ${
+                    scannerCountdown > 0
+                      ? "bg-rose-600 hover:bg-rose-700 text-white"
+                      : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                  }`}
+                >
+                  {scannerCountdown > 0 ? `Chiudi Cam (${scannerCountdown}s)` : "Attiva Cam sul Tablet"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOrderCodeModal(false);
+                    setDevicesTab("unified-split");
+                    openDevicesModal();
+                  }}
+                  className="px-2.5 py-1.5 rounded-full bg-white border border-indigo-200 text-indigo-800 text-[11px] font-extrabold"
+                >
+                  Collega Tablet
+                </button>
+              </div>
+            </div>
+
             <input
               ref={orderCodeInputRef}
               type="text"
@@ -2537,6 +2808,243 @@ export default function POS() {
           </div>
         </div>
       )}
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          MODAL 5: UNIFIED 2-IN-1 CUSTOMER DISPLAY + ON-DEMAND QR CAMERA
+         ══════════════════════════════════════════════════════════════════════ */}
+      {showDevicesModal && (() => {
+        const httpsOrigin = serverNetInfo.httpsActive
+          ? `https://${serverNetInfo.ip}:${serverNetInfo.httpsPort}`
+          : `http://${serverNetInfo.ip}:${serverNetInfo.port}`;
+        const httpOrigin = `http://${serverNetInfo.ip}:${serverNetInfo.port}`;
+
+        const unifiedSplitUrl = `${httpsOrigin}/display?mode=split`;
+        const unifiedSingleUrl = `${httpsOrigin}/display?station=${encodeURIComponent(stationId || "")}`;
+        const legacyHttpUrl =
+          legacyMode === "split"
+            ? `${httpOrigin}/display?mode=split`
+            : `${httpOrigin}/display?station=${encodeURIComponent(stationId || "")}`;
+
+        const activeUrl =
+          devicesTab === "unified-split"
+            ? unifiedSplitUrl
+            : devicesTab === "unified-single"
+            ? unifiedSingleUrl
+            : legacyHttpUrl;
+
+        const qrSvgUrl = `${getApiBase()}/api/qr-svg?text=${encodeURIComponent(activeUrl)}`;
+
+        const copyUrl = async (url: string) => {
+          try {
+            await navigator.clipboard.writeText(url);
+            showToast("Indirizzo copiato negli appunti ✓", "success");
+          } catch {
+            showToast(url, "info");
+          }
+        };
+
+        return (
+          <div
+            className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            onClick={() => setShowDevicesModal(false)}
+          >
+            <div
+              className="bg-white rounded-[28px] p-5 sm:p-6 max-w-2xl w-full shadow-2xl max-h-[92vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#141519] text-[#CCF35A] flex items-center justify-center">
+                    <Monitor className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-[#141519]">
+                      Schermo Cliente &amp; Fotocamera QR (App Unica)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Una sola schermata sul tablet · Postazione attuale:{" "}
+                      <strong className="text-slate-800">{stationName}</strong>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDevicesModal(false)}
+                  className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Tabs */}
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-2xl mb-4">
+                <button
+                  type="button"
+                  onClick={() => setDevicesTab("unified-split")}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                    devicesTab === "unified-split"
+                      ? "bg-[#141519] text-[#CCF35A] shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  2-in-1 · 2 Casse (iPad)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDevicesTab("unified-single")}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                    devicesTab === "unified-single"
+                      ? "bg-[#141519] text-[#CCF35A] shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  2-in-1 · 1 Cassa (iPad)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDevicesTab("legacy-http")}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                    devicesTab === "legacy-http"
+                      ? "bg-[#141519] text-[#CCF35A] shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Solo Display (Mediacom)
+                </button>
+              </div>
+
+              {/* Content Card */}
+              <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 items-center bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <div className="flex flex-col items-center justify-center bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrSvgUrl}
+                    alt="QR collegamento dispositivo"
+                    className="w-40 h-40 object-contain"
+                  />
+                  <span className="text-[11px] font-bold text-slate-500 mt-1.5 text-center">
+                    Inquadra con il tablet
+                  </span>
+                </div>
+
+                <div className="space-y-3 min-w-0">
+                  {devicesTab === "unified-split" && (
+                    <>
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black">
+                        APP UNICA 2-IN-1 · DISPLAY 50/50 + FOTOCAMERA QR
+                      </span>
+                      <h4 className="text-base font-black text-[#141519]">
+                        Display 2 Casse + Fotocamera QR al volo
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Normalmente mostra <strong>Cassa 1 | Cassa 2</strong> affiancate. Quando
+                        premi <strong>Cam QR</strong> qui in alto (o <strong>Leggi QR</strong> sul
+                        tablet), la stessa schermata commuta sulla fotocamera, legge il codice{" "}
+                        <code>PL-...</code> e torna subito al riepilogo aggiornato. Alla prima
+                        apertura su Safari accetta il certificato HTTPS locale.
+                      </p>
+                    </>
+                  )}
+
+                  {devicesTab === "unified-single" && (
+                    <>
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">
+                        APP UNICA 2-IN-1 · DISPLAY + FOTOCAMERA QR
+                      </span>
+                      <h4 className="text-base font-black text-[#141519]">
+                        Display Singolo + Fotocamera QR ({stationName})
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Dedicato solo a <strong>{stationName}</strong>: mostra piatti, totale e
+                        resto; quando premi <strong>Cam QR</strong> in cassa apre la fotocamera
+                        nella stessa pagina e richiude subito dopo la lettura.
+                      </p>
+                    </>
+                  )}
+
+                  {devicesTab === "legacy-http" && (
+                    <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setLegacyMode("split")}
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+                            legacyMode === "split"
+                              ? "bg-indigo-600 text-white border-indigo-600"
+                              : "bg-white text-slate-700 border-slate-300"
+                          }`}
+                        >
+                          2 Casse (50/50)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLegacyMode("single")}
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+                            legacyMode === "single"
+                              ? "bg-emerald-600 text-white border-emerald-600"
+                              : "bg-white text-slate-700 border-slate-300"
+                          }`}
+                        >
+                          1 Cassa ({stationName})
+                        </button>
+                      </div>
+                      <h4 className="text-base font-black text-[#141519]">
+                        Versione HTTP Leggera (Mediacom Android 4.2 / iPad mini 2)
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Usa HTTP semplice senza certificato TLS, ideale per riciclare tablet molto
+                        vecchi come solo schermo cliente da bancone.
+                      </p>
+                    </>
+                  )}
+
+                  <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-mono text-xs font-bold text-slate-800 break-all select-all">
+                    {activeUrl}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyUrl(activeUrl)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-200 hover:bg-slate-300 text-[#141519] text-xs font-extrabold transition"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copia URL</span>
+                    </button>
+                    <a
+                      href={activeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#141519] text-[#CCF35A] text-xs font-extrabold"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Apri Anteprima</span>
+                    </a>
+                    {devicesTab !== "legacy-http" && (
+                      <button
+                        type="button"
+                        onClick={reserveSharedScanner}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold transition ${
+                          scannerCountdown > 0
+                            ? "bg-rose-600 hover:bg-rose-700 text-white"
+                            : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                        }`}
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>
+                          {scannerCountdown > 0
+                            ? `Chiudi Cam (${scannerCountdown}s)`
+                            : `Attiva Cam per ${stationName}`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════════════
           MODAL 4: SUSPEND TABLE / ORDER NAME PICKER

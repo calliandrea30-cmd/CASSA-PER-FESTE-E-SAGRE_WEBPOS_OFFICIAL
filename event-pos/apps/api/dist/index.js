@@ -8,6 +8,7 @@ const cors_1 = __importDefault(require("@fastify/cors"));
 const socket_io_1 = require("socket.io");
 const os_1 = __importDefault(require("os"));
 const prisma_1 = __importDefault(require("./lib/prisma"));
+const tlsCert_1 = require("./lib/tlsCert");
 const catalog_1 = __importDefault(require("./routes/catalog"));
 const categories_1 = __importDefault(require("./routes/categories"));
 const users_1 = __importDefault(require("./routes/users"));
@@ -17,6 +18,7 @@ const sessions_1 = __importDefault(require("./routes/sessions"));
 const events_1 = __importDefault(require("./routes/events"));
 const realtime_1 = __importDefault(require("./routes/realtime"));
 const print_jobs_1 = __importDefault(require("./routes/print-jobs"));
+const display_1 = require("./routes/display");
 const server = (0, fastify_1.default)({ logger: { level: process.env.LOG_LEVEL || 'info' } });
 // ── CORS ──────────────────────────────────────────────────────────────────────
 server.register(cors_1.default, { origin: true });
@@ -36,33 +38,18 @@ server.addContentTypeParser('application/json', { parseAs: 'string' }, (req, bod
 });
 // ── Health check ──────────────────────────────────────────────────────────────
 server.get('/health', async () => ({ status: 'ok', ts: Date.now() }));
-// ── Server Info (usato dal launcher per rilevare IP locale) ───────────────────
+const httpsPort = parseInt(process.env.HTTPS_PORT || '3443', 10);
+let httpsActive = false;
+// ── Server Info (usato dal launcher e dal modal Display/Scanner per rilevare IP locale) ──
 server.get('/api/server-info', async () => {
-    const primaryIPs = [];
-    const secondaryIPs = [];
-    try {
-        for (const [ifName, addrs] of Object.entries(os_1.default.networkInterfaces())) {
-            const lowerName = ifName.toLowerCase();
-            const isVirtual = /vbox|virtualbox|vmware|wsl|vethernet|hyper-v|docker|loopback|tailscale|zerotier/i.test(lowerName);
-            for (const a of addrs ?? []) {
-                if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) {
-                    if (isVirtual || a.address === '192.168.56.1') {
-                        secondaryIPs.push(a.address);
-                    }
-                    else {
-                        primaryIPs.push(a.address);
-                    }
-                }
-            }
-        }
-    }
-    catch { }
-    const localIPs = [...primaryIPs, ...secondaryIPs];
+    const { localIPs } = (0, tlsCert_1.getLocalNetworkIPs)();
     return {
         status: 'ok',
         version: '2.0.0',
         localIPs,
         port: parseInt(process.env.PORT || '3001', 10),
+        httpsPort,
+        httpsActive,
         hostname: os_1.default.hostname(),
     };
 });
@@ -83,6 +70,7 @@ server.register(sessions_1.default, { prefix: '/api' });
 server.register(events_1.default, { prefix: '/api' });
 server.register(realtime_1.default, { prefix: '/api' });
 server.register(print_jobs_1.default, { prefix: '/api' });
+server.register(display_1.registerDisplayAndScannerRoutes, { httpsPort });
 // ── Auto-seed: crea evento + stazione + utente di default se il DB è vuoto ───
 async function autoSeed() {
     try {
@@ -130,6 +118,20 @@ function setupSocketHandlers() {
             socket.join(`event:${eventId}`);
             server.log.info(`[Socket] ${socket.id} joined event:${eventId}`);
         });
+        socket.on('join-station', (stationId) => {
+            if (!stationId)
+                return;
+            socket.join(`station:${stationId}`);
+            server.log.info(`[Socket] ${socket.id} joined station:${stationId}`);
+        });
+        socket.on('station-online', (data) => {
+            if (data?.stationId) {
+                socket.join(`station:${data.stationId}`);
+            }
+            if (data?.eventId) {
+                socket.join(`event:${data.eventId}`);
+            }
+        });
         // Il print-agent si registra con la propria stationId (supporta entrambi i nomi evento)
         const handlePrintAgentRegister = (data) => {
             const stationId = data?.stationId || '';
@@ -167,6 +169,36 @@ const start = async () => {
         io.attach(server.server);
         await autoSeed();
         server.log.info(`[Boot] API server in ascolto su porta ${port}`);
+        // Avvia server HTTPS locale companion per accesso fotocamera QR su iPad/smartphone
+        try {
+            const tls = await (0, tlsCert_1.ensureLocalTlsCert)();
+            const httpsServer = (0, fastify_1.default)({
+                logger: { level: process.env.LOG_LEVEL || 'warn' },
+                https: { key: tls.key, cert: tls.cert },
+            });
+            httpsServer.register(cors_1.default, { origin: true });
+            httpsServer.decorate('io', io);
+            httpsServer.get('/health', async () => ({ status: 'ok', https: true, ts: Date.now() }));
+            httpsServer.get('/api/server-info', async () => {
+                const { localIPs } = (0, tlsCert_1.getLocalNetworkIPs)();
+                return {
+                    status: 'ok',
+                    version: '2.0.0',
+                    localIPs,
+                    port,
+                    httpsPort,
+                    httpsActive: true,
+                    hostname: os_1.default.hostname(),
+                };
+            });
+            httpsServer.register(display_1.registerDisplayAndScannerRoutes, { httpsPort });
+            await httpsServer.listen({ port: httpsPort, host: '0.0.0.0' });
+            httpsActive = true;
+            server.log.info(`[Boot] HTTPS Camera/Scanner server attivo su porta ${httpsPort}`);
+        }
+        catch (httpsErr) {
+            server.log.warn(`[Boot] HTTPS companion non avviato: ${String(httpsErr)}`);
+        }
     }
     catch (err) {
         server.log.error(err);

@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import os from 'os';
 
 import prisma from './lib/prisma';
+import { ensureLocalTlsCert, getLocalNetworkIPs } from './lib/tlsCert';
 
 import catalogRoutes from './routes/catalog';
 import categoryRoutes from './routes/categories';
@@ -14,6 +15,7 @@ import sessionRoutes from './routes/sessions';
 import eventRoutes from './routes/events';
 import realtimeRoutes from './routes/realtime';
 import printJobRoutes from './routes/print-jobs';
+import { registerDisplayAndScannerRoutes } from './routes/display';
 
 const server = fastify({ logger: { level: process.env.LOG_LEVEL || 'info' } });
 
@@ -37,31 +39,19 @@ server.addContentTypeParser('application/json', { parseAs: 'string' }, (req, bod
 // ── Health check ──────────────────────────────────────────────────────────────
 server.get('/health', async () => ({ status: 'ok', ts: Date.now() }));
 
-// ── Server Info (usato dal launcher per rilevare IP locale) ───────────────────
+const httpsPort = parseInt(process.env.HTTPS_PORT || '3443', 10);
+let httpsActive = false;
+
+// ── Server Info (usato dal launcher e dal modal Display/Scanner per rilevare IP locale) ──
 server.get('/api/server-info', async () => {
-  const primaryIPs: string[] = [];
-  const secondaryIPs: string[] = [];
-  try {
-    for (const [ifName, addrs] of Object.entries(os.networkInterfaces())) {
-      const lowerName = ifName.toLowerCase();
-      const isVirtual = /vbox|virtualbox|vmware|wsl|vethernet|hyper-v|docker|loopback|tailscale|zerotier/i.test(lowerName);
-      for (const a of addrs ?? []) {
-        if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) {
-          if (isVirtual || a.address === '192.168.56.1') {
-            secondaryIPs.push(a.address);
-          } else {
-            primaryIPs.push(a.address);
-          }
-        }
-      }
-    }
-  } catch {}
-  const localIPs = [...primaryIPs, ...secondaryIPs];
+  const { localIPs } = getLocalNetworkIPs();
   return {
     status: 'ok',
     version: '2.0.0',
     localIPs,
     port: parseInt(process.env.PORT || '3001', 10),
+    httpsPort,
+    httpsActive,
     hostname: os.hostname(),
   };
 });
@@ -86,6 +76,7 @@ server.register(sessionRoutes,  { prefix: '/api' });
 server.register(eventRoutes,    { prefix: '/api' });
 server.register(realtimeRoutes, { prefix: '/api' });
 server.register(printJobRoutes, { prefix: '/api' });
+server.register(registerDisplayAndScannerRoutes, { httpsPort });
 
 // ── Auto-seed: crea evento + stazione + utente di default se il DB è vuoto ───
 async function autoSeed() {
@@ -139,6 +130,21 @@ function setupSocketHandlers() {
       server.log.info(`[Socket] ${socket.id} joined event:${eventId}`);
     });
 
+    socket.on('join-station', (stationId: string) => {
+      if (!stationId) return;
+      socket.join(`station:${stationId}`);
+      server.log.info(`[Socket] ${socket.id} joined station:${stationId}`);
+    });
+
+    socket.on('station-online', (data: { stationId?: string; eventId?: string }) => {
+      if (data?.stationId) {
+        socket.join(`station:${data.stationId}`);
+      }
+      if (data?.eventId) {
+        socket.join(`event:${data.eventId}`);
+      }
+    });
+
     // Il print-agent si registra con la propria stationId (supporta entrambi i nomi evento)
     const handlePrintAgentRegister = (data: { stationId?: string; agentId?: string }) => {
       const stationId = data?.stationId || '';
@@ -179,6 +185,36 @@ const start = async () => {
     io.attach(server.server);
     await autoSeed();
     server.log.info(`[Boot] API server in ascolto su porta ${port}`);
+
+    // Avvia server HTTPS locale companion per accesso fotocamera QR su iPad/smartphone
+    try {
+      const tls = await ensureLocalTlsCert();
+      const httpsServer = fastify({
+        logger: { level: process.env.LOG_LEVEL || 'warn' },
+        https: { key: tls.key, cert: tls.cert },
+      });
+      httpsServer.register(cors, { origin: true });
+      httpsServer.decorate('io', io);
+      httpsServer.get('/health', async () => ({ status: 'ok', https: true, ts: Date.now() }));
+      httpsServer.get('/api/server-info', async () => {
+        const { localIPs } = getLocalNetworkIPs();
+        return {
+          status: 'ok',
+          version: '2.0.0',
+          localIPs,
+          port,
+          httpsPort,
+          httpsActive: true,
+          hostname: os.hostname(),
+        };
+      });
+      httpsServer.register(registerDisplayAndScannerRoutes, { httpsPort });
+      await httpsServer.listen({ port: httpsPort, host: '0.0.0.0' });
+      httpsActive = true;
+      server.log.info(`[Boot] HTTPS Camera/Scanner server attivo su porta ${httpsPort}`);
+    } catch (httpsErr) {
+      server.log.warn(`[Boot] HTTPS companion non avviato: ${String(httpsErr)}`);
+    }
   } catch (err) {
     server.log.error(err);
     process.exit(1);

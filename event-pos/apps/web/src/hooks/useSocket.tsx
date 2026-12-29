@@ -40,6 +40,9 @@ export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
       if (eventIdRef.current) {
         socket.emit('join-event', eventIdRef.current);
       }
+      if (stationIdRef.current) {
+        socket.emit('join-station', stationIdRef.current);
+      }
       if (stationIdRef.current && eventIdRef.current) {
         socket.emit('station-online', {
           stationId: stationIdRef.current,
@@ -81,6 +84,12 @@ export function useSocket({ eventId, stationId }: UseSocketOptions = {}) {
       socketRef.current.emit('join-event', eventId);
     }
   }, [eventId]);
+
+  useEffect(() => {
+    if (stationId && socketRef.current?.connected) {
+      socketRef.current.emit('join-station', stationId);
+    }
+  }, [stationId]);
 
   const on = useCallback((event: string, handler: (...args: any[]) => void) => {
     socketRef.current?.on(event, handler);
