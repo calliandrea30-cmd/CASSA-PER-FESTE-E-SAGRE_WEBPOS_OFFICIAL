@@ -1,6 +1,6 @@
 {
   "name": "sagrapos",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Sistema POS per sagre ed eventi — avvia tutto con un clic",
   "main": "src/main.js",
   "author": "SagraPOS",

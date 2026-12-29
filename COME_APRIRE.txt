@@ -1,5 +1,5 @@
 ====================================================================
-           🏪 SAGRA POS v2.0 — GUIDA RAPIDA ALL'AVVIO
+           🏪 SAGRA POS v2.1 — GUIDA RAPIDA ALL'AVVIO
 ====================================================================
 
 1) ESTRAI TUTTA LA CARTELLA DELLO ZIP (non aprire da dentro lo ZIP!)
@@ -42,4 +42,13 @@ COSA SCEGLIERE ALL'AVVIO:
 - Su Windows (Cassa 1), premi [F] per sbloccare il Firewall Hotspot.
 - Sugli iPad / Tablet apri Safari o Chrome all'indirizzo mostrato
   sulla Cassa 1 (es. http://192.168.43.150:3000 o /kds per la cucina).
+
+--------------------------------------------------------------------
+🖥️ SCHERMO CLIENTE (1 O 2 CASSE) + FOTOCAMERA QR (NOVITÀ v2.1):
+--------------------------------------------------------------------
+- In cassa clicca "Display" in alto per aprire il QR di collegamento:
+  * App Unica 2-in-1 (iPad): https://<IP>:3443/display?mode=split
+    (mostra Cassa 1 | Cassa 2 e apre la fotocamera quando premi "Cam QR").
+  * Solo Display per tablet vecchi (es. Mediacom Android 4.2):
+    http://<IP>:3001/display?mode=split (HTTP leggero senza certificato).
 ====================================================================

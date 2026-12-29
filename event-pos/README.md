@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Versione-2.0.0_Definitiva-brightgreen?style=for-the-badge" alt="Versione 2.0.0" />
+  <img src="https://img.shields.io/badge/Versione-2.1.0_Display_%26_QR-brightgreen?style=for-the-badge" alt="Versione 2.1.0" />
   <img src="https://img.shields.io/badge/Compatibilità-macOS_%7C_Windows_%7C_Linux-blue?style=for-the-badge" alt="OS" />
   <img src="https://img.shields.io/badge/Offline-100%25_Funzionante-orange?style=for-the-badge" alt="Offline" />
   <img src="https://img.shields.io/badge/Stampa-Termica_ESC%2FPOS_Diretta-red?style=for-the-badge" alt="Stampa" />
@@ -25,8 +25,10 @@
 - [Funzionalità Principali](#-funzionalità-principali)
   - [🛒 Cassa Vendita (POS)](#-cassa-vendita-pos)
   - [🖨️ Stampa Termica Diretta (ESC/POS)](#️-stampa-termica-diretta-escpos)
+  - [🖥️ Schermo Cliente 1/2 Casse & Fotocamera QR 2-in-1 (Novità v2.1)](#️-schermo-cliente-12-casse--fotocamera-qr-2-in-1-novità-v21)
   - [🍽️ Schermo Cucina (KDS in Tempo Reale)](#️-schermo-cucina-kds-in-tempo-reale)
   - [📊 Amministrazione & Chiusura Cassa](#-amministrazione--chiusura-cassa)
+- [Storico Versioni (v2.1 · v2.0 · v1.0 Legacy)](#-storico-versioni-v21--v20--v10-legacy)
 - [Architettura Tecnica](#-architettura-tecnica)
 - [Risoluzione Problemi Comuni](#-risoluzione-problemi-comuni)
 
@@ -121,6 +123,12 @@ Nel luogo dell'evento non c'è una linea Wi-Fi o internet fisso? **Nessun proble
   - I talloncini comanda escono direttamente alla cucina o al bar con i soli articoli di competenza.
 - **Ristampa e storno**: possibilità di ristampare l'intero scontrino, ristampare un singolo articolo o stornare un ordine direttamente dallo storico.
 
+### 🖥️ Schermo Cliente 1/2 Casse & Fotocamera QR 2-in-1 (Novità v2.1)
+- **App unica su tablet (`/display`)**: mostra in tempo reale piatti, sconti, totale grande, resto e conferma **Ordine #N**, e all'occorrenza attiva la fotocamera QR nella stessa schermata senza cambiare pagina.
+- **Modalità Divisa 50% / 50% per 2 Casse affiancate**: posizionando un tablet tra due PC, `/display?mode=split` mostra in automatico **Cassa 1 a sinistra** e **Cassa 2 a destra** (con tasto **⇄ Scambia**).
+- **Richiamo Fotocamera QR in 1 clic**: premendo **Cam QR** dalla barra superiore della cassa, lo schermo del tablet commuta temporaneamente sulla fotocamera, decodifica il codice `PL-...` del cliente **100% offline** (tramite HTTPS locale automatico su porta `3443`), carica i piatti nel carrello e torna da solo al riepilogo aggiornato.
+- **Compatibile anche con tablet vecchi**: la pagina display è scritta in **ES5 puro** e gira fluida in HTTP (`porta 3001`) persino su tablet datati come Mediacom Android 4.2 o iPad mini 2 (iOS 12).
+
 ### 🍽️ Schermo Cucina (KDS in Tempo Reale)
 - Accessibile su qualsiasi tablet, computer o smart TV all'indirizzo `/kds`.
 - Mostra in tempo reale gli ordini in attesa di preparazione con timer visivo di attesa.
@@ -132,6 +140,16 @@ Nel luogo dell'evento non c'è una linea Wi-Fi o internet fisso? **Nessun proble
 - **Lettura X (intermedia)**: stampa un resoconto parziale senza azzerare la sessione.
 - **Chiusura Z (definitiva)**: archivia la cassa, stampa il report fiscale/gestionale di chiusura e prepara una nuova sessione pulita.
 - **Esportazione Excel (CSV)**: scarica con un clic il foglio Excel con il dettaglio di tutte le vendite della giornata.
+
+---
+
+## 🏷️ Storico Versioni (v2.1 · v2.0 · v1.0 Legacy)
+
+Tutte le versioni precedenti restano salvate e scaricabili separatamente nel repository (vedi [CHANGELOG.md](./CHANGELOG.md)):
+
+- **v2.1 (Attuale — branch `main`, tag `v2.1`):** Schermo Cliente 1/2 Casse unificato con Fotocamera QR on-demand e HTTPS locale automatico.
+- **v2.0 (Archivio stabile — branch `v2.0`, tag `v2.0`):** UI Touch Resto, stampa Windows `<5ms`, KDS e sito GitHub Pages.
+- **v1.0 Legacy (Fallback — branch `v1-legacy`, tag `v1.0-legacy`):** Prima versione classica.
 
 ---
 
@@ -150,7 +168,7 @@ CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/
 │
 ├── event-pos/
 │   ├── apps/
-│   │   ├── api/                <-- Backend Fastify + Prisma ORM + Socket.IO (Porta 3001)
+│   │   ├── api/                <-- Backend Fastify + Prisma ORM + Socket.IO (HTTP 3001 + HTTPS QR 3443)
 │   │   ├── web/                <-- Frontend Next.js 14 + Tailwind CSS + Zustand (Porta 3000)
 │   │   ├── print-agent/        <-- Demone di stampa termica ESC/POS USB e TCP (Porta 3002)
 │   │   └── launcher/           <-- Interfaccia Electron desktop multipiattaforma

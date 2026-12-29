@@ -45,7 +45,7 @@ server.get('/api/server-info', async () => {
     const { localIPs } = (0, tlsCert_1.getLocalNetworkIPs)();
     return {
         status: 'ok',
-        version: '2.0.0',
+        version: '2.1.0',
         localIPs,
         port: parseInt(process.env.PORT || '3001', 10),
         httpsPort,
@@ -183,7 +183,7 @@ const start = async () => {
                 const { localIPs } = (0, tlsCert_1.getLocalNetworkIPs)();
                 return {
                     status: 'ok',
-                    version: '2.0.0',
+                    version: '2.1.0',
                     localIPs,
                     port,
                     httpsPort,

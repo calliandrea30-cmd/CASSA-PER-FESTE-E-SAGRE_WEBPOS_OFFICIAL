@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SagraPOS v2.0 — Infrastruttura Cassa Offline per Pro Loco e Sagre</title>
-  <meta name="description" content="SagraPOS v2.0: cassa POS touch 100% offline con stampa termica nativa Windows sotto i 5ms, multi-cassa via Hotspot e schermo cucina KDS. Gratuito per Pro Loco ed enti." />
-  <meta property="og:title" content="SagraPOS v2.0 — Cassa Professionale Offline per Pro Loco e Sagre" />
+  <title>SagraPOS v2.1 — Infrastruttura Cassa Offline per Pro Loco e Sagre</title>
+  <meta name="description" content="SagraPOS v2.1: cassa POS touch 100% offline con stampa termica nativa Windows sotto i 5ms, display cliente 1/2 casse con fotocamera QR on-demand e schermo cucina KDS. Gratuito per Pro Loco ed enti." />
+  <meta property="og:title" content="SagraPOS v2.1 — Cassa Professionale Offline per Pro Loco e Sagre" />
   <meta property="og:description" content="Stampa termica ESC/POS nativa sotto i 5ms, multi-cassa sincronizzata via Hotspot e nuova interfaccia touch. Gratuito per sempre." />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
@@ -109,7 +109,7 @@
 
         <div class="hero-actions">
           <a href="#download" class="btn btn--chrome btn--lg appear appear--btn" style="--d:0.96s">
-            <span>Scarica v2.0 Gratis</span>
+            <span>Scarica v2.1 Gratis</span>
             <svg class="btn-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M7 17 17 7M8 7h9v9" />
             </svg>
@@ -157,7 +157,7 @@
        ====================================================================== -->
   <div class="editorial-bar">
     <div class="container editorial-bar__inner">
-      <span>RELEASE 2.0 · OPEN SOURCE</span>
+      <span>RELEASE 2.1 · OPEN SOURCE</span>
       <a href="#manifesto" class="editorial-bar__mid">
         <span>SCORRI IN BASSO</span>
         <span class="editorial-bar__circle" aria-hidden="true">
@@ -366,7 +366,7 @@
             <div>
               <h3>Scarica lo ZIP ed estrai la cartella</h3>
               <p>
-                Scarica il pacchetto ufficiale <strong>v2.0</strong> qui sotto ed estrailo sul Desktop. Su Windows, se manca <code>Node.js LTS</code>, lo script lo installa in automatico premendo un solo tasto.
+                Scarica il pacchetto ufficiale <strong>v2.1</strong> qui sotto ed estrailo sul Desktop. Su Windows, se manca <code>Node.js LTS</code>, lo script lo installa in automatico premendo un solo tasto.
               </p>
             </div>
           </div>
@@ -406,7 +406,7 @@
   </section>
 
   <!-- ======================================================================
-       SECTION 03 — SIMULATOR + DOWNLOAD VAULT (v2.0 + v1.0 Legacy Fallback)
+       SECTION 03 — SIMULATOR + DOWNLOAD VAULT (v2.1 + v2.0 + v1.0 Legacy Fallback)
        ====================================================================== -->
   <section class="section" id="download">
     <div class="container">
@@ -418,7 +418,7 @@
           </h2>
         </div>
         <p class="section-aside" data-reveal>
-          Calcola il risparmio rispetto ai sistemi a noleggio e scarica subito la Versione 2.0 per Windows o macOS.
+          Calcola il risparmio rispetto ai sistemi a noleggio e scarica subito la Versione 2.1 per Windows o macOS (con archivio versioni v2.0 e v1.0).
         </p>
       </div>
 
@@ -493,11 +493,11 @@
             </div>
 
             <ul class="dl-list">
-              <li>Nuova UI Touch v2.0</li>
+              <li>UI Touch + Display 1/2 Casse</li>
+              <li>Fotocamera QR 2-in-1 Offline</li>
               <li>Daemon Win32 &lt;5ms</li>
               <li>Schermo Cucina KDS + Svuota</li>
               <li>Hotspot &amp; Firewall 1-clic</li>
-              <li>Codici QR Base36 Pro Loco</li>
               <li>Chiusura Z &amp; Export Excel</li>
             </ul>
           </div>
@@ -509,10 +509,18 @@
                 class="btn btn--chrome btn--lg"
                 style="flex:1"
               >
-                <span>Scarica v2.0 (ZIP Ufficiale)</span>
+                <span>Scarica v2.1 (ZIP Ufficiale)</span>
                 <svg class="btn-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
                 </svg>
+              </a>
+
+              <a
+                href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v2.0.zip"
+                class="btn btn--ghost btn--lg"
+                title="Scarica la precedente versione stabile v2.0"
+              >
+                <span>v2.0</span>
               </a>
 
               <a
@@ -520,7 +528,7 @@
                 class="btn btn--ghost btn--lg"
                 title="Scarica la prima versione classica come fallback"
               >
-                <span>v1.0 Classica</span>
+                <span>v1.0</span>
               </a>
             </div>
 
@@ -663,7 +671,8 @@
         <div>
           <div class="footer-col-label">Download</div>
           <ul class="footer-links">
-            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip">SagraPOS v2.0 (ZIP)</a></li>
+            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/main.zip">SagraPOS v2.1 (ZIP)</a></li>
+            <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v2.0.zip">SagraPOS v2.0 (Archivio)</a></li>
             <li><a href="https://github.com/calliandrea30-cmd/CASSA-PER-FESTE-E-SAGRE_WEBPOS_OFFICIAL/archive/refs/heads/v1-legacy.zip">SagraPOS v1.0 Classica</a></li>
             <li><a href="https://nodejs.org/it" target="_blank" rel="noopener noreferrer">Node.js LTS</a></li>
           </ul>
@@ -685,7 +694,7 @@
 
       <div class="footer-bottom">
         <span>SAGRAPOS · DISTRIBUITO LIBERAMENTE PER PRO LOCO ED ENTI</span>
-        <span>v2.0 · GITHUB PAGES</span>
+        <span>v2.1 · GITHUB PAGES</span>
       </div>
     </div>
   </footer>

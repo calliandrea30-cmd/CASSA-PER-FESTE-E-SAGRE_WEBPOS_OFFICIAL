@@ -50,6 +50,7 @@ Dove si fa la festa non c'è una connessione Wi-Fi o internet fisso? **Nessun pr
 3. **Note e Varianti in Cucina**: Le note degli articoli (es. "senza cipolla", "ben cotto") vengono regolarmente trasmesse alla cucina/bar e stampate sulla comanda.
 4. **Stampa Diretta e Senza Dialog**: Gli scontrini e i talloncini di comanda vengono inviati direttamente alla stampante termica (USB o di rete) tramite ESC/POS senza far comparire la finestra di stampa del sistema operativo.
 5. **Zero Installazioni Manuali**: Se porti la cartella su un nuovo computer, al primo avvio `SagraPOS` scarica i componenti mancanti, compila i file ed inizializza il database locale SQLite in automatico.
+6. **Schermo Cliente 1/2 Casse & Fotocamera QR 2-in-1 (v2.1)**: Cliccando **Display** in cassa puoi collegare un tablet come schermo cliente singolo o diviso a metà (**Cassa 1 | Cassa 2**) e richiamare al volo la fotocamera QR (`Cam QR`) sulla stessa schermata per caricare automaticamente gli ordini `PL-...` nel carrello (100% offline via HTTPS locale su porta `3443`; versione HTTP leggera su porta `3001` per tablet datati come Mediacom Android 4.2 o iPad mini 2).
 
 ---
 
